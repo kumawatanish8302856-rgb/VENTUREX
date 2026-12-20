@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VENTURAX AI · Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{--bg:#0b1020;--side:#0f1630;--card:#141b34;--card2:#10172e;--line:#242d4f;--tx:#e9edf8;--mut:#8f9bbd;--acc:#6c8cff;--acc2:#8b5cf6;--ok:#2fbf8a;--warn:#f2b441;--bad:#ef5b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;min-height:100vh}
+aside{width:250px;background:var(--side);border-right:1px solid var(--line);padding:22px 16px;position:sticky;top:0;height:100vh;flex-shrink:0}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px}.logo span{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:11.5px;margin:2px 0 22px}
+.st{display:flex;gap:10px;align-items:center;padding:10px;border-radius:10px;color:var(--mut);cursor:default;margin-bottom:4px}
+.st i{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;flex-shrink:0}
+.st.on{background:#18214a;color:var(--tx)}.st.on i{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff}
+.st.done i{background:var(--ok);border:0;color:#04140d}.st.done{color:var(--tx);cursor:pointer}
+.side-note{position:absolute;bottom:18px;left:16px;right:16px;color:var(--mut);font-size:11px}
+.lang-switch{display:flex;gap:6px;margin:0 0 16px}
+.lang-switch button{flex:1;padding:7px 8px;font-size:12px}
+.lang-switch button.on{border-color:var(--acc);background:#18214a;color:#fff}
+main{flex:1;padding:26px 30px 70px;min-width:0;max-width:1180px}
+h2{margin:0 0 4px;font-size:24px}.lead{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.card h3{margin:0 0 12px;font-size:15px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.opt{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:18px;cursor:pointer;transition:.15s}
+.opt:hover{border-color:var(--acc)}.opt.sel{border-color:var(--acc);background:#18214a;box-shadow:0 0 0 2px rgba(108,140,255,.25)}
+.opt b{font-size:16px;display:block;margin-bottom:4px}.opt small{color:var(--mut)}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
+select,input[type=number],input[type=text]{width:100%;background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+.nav{display:flex;justify-content:space-between;margin-top:22px}
+button{font:inherit;cursor:pointer;border-radius:10px;padding:11px 22px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+button.p{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;font-weight:600}
+button.sm{padding:6px 12px;font-size:13px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.kpi small{color:var(--mut);display:block}.kpi .v{font-size:26px;font-weight:800;margin:2px 0}.kpi .s{font-size:12px;color:var(--mut)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut)}.sm2{font-size:12px}
+.sl{display:grid;grid-template-columns:120px 1fr 86px;gap:10px;align-items:center;margin:9px 0}
+input[type=range]{width:100%;accent-color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+.scn{border-radius:14px;padding:14px;border:1px solid var(--line);background:var(--card2)}
+.scn h4{margin:0 0 4px}.scn.o h4{color:var(--ok)}.scn.r h4{color:var(--acc)}.scn.c h4{color:var(--warn)}
+.big{font-size:22px;font-weight:800}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;border:1px solid}
+.pill.hi{color:var(--bad)}.pill.md{color:var(--warn)}.pill.lo{color:var(--ok)}
+.chart{position:relative;height:270px}
+.map{height:330px;border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar>div{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.right{margin-left:auto}
+ul{margin:6px 0;padding-left:20px}
+.hide{display:none}
+@media(max-width:820px){body{display:block}aside{width:auto;height:auto;position:static;display:flex;overflow:auto;gap:4px;padding:10px}.sub,.side-note,.logo{display:none}.st{white-space:nowrap}main{padding:18px 14px 60px}}
+@media print{aside,.nav,.noprint{display:none!important}body{background:#fff;color:#000}.card,.kpi{border-color:#ccc;background:#fff}main{padding:0}}
+.pdf-loading{position:fixed;right:20px;bottom:20px;z-index:9999;background:#18214a;border:1px solid var(--acc);border-radius:12px;padding:12px 16px;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.pdf-report{background:var(--bg);padding:18px}
+.voice-fab{position:fixed;right:20px;bottom:20px;z-index:9000;width:52px;height:52px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.voice-fab.listening{animation:pulse 1s infinite;background:var(--bad)}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.alert-card{border-left:3px solid var(--warn)}
+</style>
+</head>
+<body>
+<aside>
+  <div class="logo">VENTURAX <span>AI</span></div>
+  <div class="sub">Find Opportunities. Understand Markets. Build Smarter.</div>
+  <div class="lang-switch"><button id="langEN" onclick="setLanguage('en')">EN</button><button id="langHI" onclick="setLanguage('hi')">हिंदी</button></div>
+  <div id="steps"></div>
+  <div class="side-note">This is guidance, not a guarantee. Demo data is illustrative.</div>
+</aside>
+<main id="main"></main>
+<button id="voiceFab" class="voice-fab noprint" type="button" title="Voice input" onclick="startVoice()">🎙</button>
+
+<script>
+/* ============ CURATED DEMO DATASET (replace with Snowflake via /analyze) ============ */
+const META={name:"Illustrative business assumptions",updated:"2026-12",note:"Customers, ticket size, margin, and setup costs are estimates, not verified locality-level market data."};
+const CITIES={Jaipur:{rent:1,demand:1,core:1},Delhi:{rent:1.8,demand:1.3},Mumbai:{rent:2.6,demand:1.4},Bengaluru:{rent:1.7,demand:1.25},Pune:{rent:1.3,demand:1.1},Indore:{rent:.9,demand:.95},Kota:{rent:.65,demand:.7},Jodhpur:{rent:.75,demand:.75}};
+const JAIPUR_LOCALITIES=["Sanganer","Mansarovar","Malviya Nagar","Jagatpura","Vaishali Nagar","C-Scheme","Raja Park","Bapu Nagar","Tonk Road","Sitapura","Jhotwara","Vidhyadhar Nagar"];
+const NICHES={
+ cafe:{label:"Cafe",ic:"☕",cust:65,ticket:160,margin:.5,rent:35000,staff:55000,other:20000,setup:450000,dens:14,lic:"FSSAI, GST, Shop & Establishment, Fire NOC",stock:["Cold coffee, shakes","Sandwiches, wraps","Student combos"],cut:["Slow bakery items","Over-complex menu"],peak:"Weekends, exam season, evenings 5-9 pm."},
+ kirana:{label:"Kirana store",ic:"🛒",cust:90,ticket:250,margin:.14,rent:20000,staff:18000,other:8000,setup:400000,dens:30,lic:"Udyam, GST (if applicable), FSSAI",stock:["Atta, dal, oil, rice","Dry fruits & pooja saman before festivals","Packaged snacks"],cut:["Slow FMCG brands","Short-expiry items"],peak:"Month start (1-7), festivals, wedding season."},
+ salon:{label:"Salon",ic:"💇",cust:18,ticket:450,margin:.65,rent:25000,staff:45000,other:12000,setup:600000,dens:9,lic:"Shop & Establishment, GST, Udyam",stock:["Hair colour, keratin kits","Facial / cleanup products","Retail skin & hair care"],cut:["Unused chemical stock"],peak:"Weekends, wedding season, 2 weeks before festivals."},
+ medical:{label:"Medical store",ic:"💊",cust:60,ticket:320,margin:.18,rent:25000,staff:25000,other:10000,setup:700000,dens:12,lic:"Retail drug licence, GST, registered pharmacist",stock:["Seasonal fever/cold/allergy meds","Chronic-care medicines","Baby care, supplements"],cut:["Near-expiry stock"],peak:"Monsoon & winter, season-change weeks."},
+ mobile:{label:"Mobile shop",ic:"📱",cust:10,ticket:1800,margin:.15,rent:22000,staff:20000,other:8000,setup:600000,dens:10,lic:"GST, Udyam, Shop & Establishment",stock:["Chargers, cables, earphones","Screen guards, covers","Entry-level phones"],cut:["Old-model accessories"],peak:"Festive sales, new launches, board-result season."},
+ cloud:{label:"Cloud kitchen",ic:"🍱",cust:45,ticket:280,margin:.38,rent:18000,staff:40000,other:25000,setup:350000,dens:6,lic:"FSSAI, GST, Shop & Establishment",stock:["Combo thalis, biryani","Late-night snacks","Healthy bowls"],cut:["Low-order menu items"],peak:"Lunch 12-2, dinner 8-11, weekends, rainy days."},
+ stationery:{label:"Stationery",ic:"✏️",cust:70,ticket:120,margin:.25,rent:18000,staff:15000,other:6000,setup:300000,dens:11,lic:"GST, Udyam",stock:["Notebooks, pens, files","Exam-season items","Printing / xerox"],cut:["Slow gift items"],peak:"June-July school reopening, exam months."},
+ clothing:{label:"Clothing store",ic:"👕",cust:11,ticket:1100,margin:.35,rent:30000,staff:30000,other:10000,setup:900000,dens:8,lic:"GST, Udyam, Shop & Establishment",stock:["Festive & wedding wear","Basics (tees, jeans, kurtas)","Seasonal wear"],cut:["Last-season stock (run sale)"],peak:"Diwali, wedding season, end-of-season sale."}
+};
+const SCN={o:{name:"Optimistic",cls:"o",c:1.35,t:1.05,m:.03,r:.95,col:"#2fbf8a"},r:{name:"Realistic",cls:"r",c:1,t:1,m:0,r:1,col:"#6c8cff"},c:{name:"Conservative",cls:"c",c:.6,t:.95,m:-.03,r:1.1,col:"#f2b441"}};
+const RAMP=[.5,.7,.85],DAYS=26;
+const PLAN_C={sales:["List the top 20 items and discount dead stock by 10-15%","Create combo and bundle offers","Complete the Google Business Profile and request 10 reviews","Review sales weekly"],comp:["List competitors within 2 km and record their rates and hours","Add 5 services competitors do not offer, such as delivery or better quality","Launch loyalty cards and WhatsApp offers","Remove weak-performing items"],cust:["Optimize the Google Maps listing with photos and opening hours","Create a WhatsApp catalog and post a daily offer","Add UPI QR payments and local delivery within 2-3 km","Distribute flyers and referral offers near offices or housing societies"],waste:["Separate fast and slow items using the last 3 months of sales","Reduce orders for slow items by 50%","Discount or bundle near-expiry items","Plan seasonal stock 3 weeks before festivals"]};
+
+/* ============ ENGINE (numbers = data + formulas, never AI) ============ */
+const inr=n=>(n<0?"-":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
+const lakh=n=>"₹"+(n/100000).toFixed(1)+"L";
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const defaults=(city,k)=>{const c=CITIES[city],n=NICHES[k];return{cust:Math.round(n.cust*c.demand),ticket:n.ticket,margin:Math.round(n.margin*100),rent:Math.round(n.rent*c.rent/100)*100,staff:n.staff,other:n.other}};
+const steady=(p,s)=>{const cust=p.cust*s.c,rev=cust*p.ticket*s.t*DAYS,gp=rev*(p.margin/100+s.m),fixed=p.rent*s.r+p.staff+p.other;return{cust,rev,gp,fixed,net:gp-fixed}};
+function cash(p,s,inv,months=60){const o=[-inv];let pay=null;for(let m=1;m<=months;m++){const r=m<=3?RAMP[m-1]:1;o.push(o[m-1]+steady({...p,cust:p.cust*r},s).net);if(pay===null&&o[m]>=0)pay=m}return{cum:o,pay}}
+const needed=(k,city)=>NICHES[k].setup*(.8+.2*CITIES[city].rent);
+const beCust=p=>{const per=p.ticket*p.margin/100*DAYS;return per>0?(p.rent+p.staff+p.other)/per:Infinity};
+
+/* ============ BACKEND LINK (optional; falls back to demo data) ============ */
+const localHost=["localhost","127.0.0.1"].includes(location.hostname);
+const API_BASE=(location.protocol==="file:"||(localHost&&location.port!=="8000"))?"http://127.0.0.1:8000":location.origin;
+function applyMarketInputs(inputs){
+ S.p={cust:+inputs.cust,ticket:+inputs.ticket,margin:+inputs.margin,rent:S.actualRent===null?+inputs.rent:S.actualRent,staff:+inputs.staff,other:+inputs.other};
+ S.base={...S.p};
+}
+async function loadLive(){
+  const key=S.city+"|"+S.niche+"|"+S.lang;
+  const cached=localStorage.getItem("venturax_api_"+key);
+  if(cached){
+   try{
+    const c=JSON.parse(cached);
+    if(Date.now()-c.time<600000){if(c.data.inputs)applyMarketInputs(c.data.inputs);S.src=c.data.sources?.[0];S.expl=c.data.explanation||"";S.liveKey=key;return}
+   }catch(e){}
+  }
+  if(S.liveKey===key)return; S.liveKey=key;
+  try{
+    const ctl=new AbortController(); setTimeout(()=>ctl.abort(),3000);
+    const r=await fetch(API_BASE+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({city:S.city,niche:S.niche,budget:S.budget,lang:S.lang}),signal:ctl.signal});
+    const j=await r.json(); if(!j.inputs)return;
+    const i=j.inputs; applyMarketInputs(i);
+    S.src=(j.sources&&j.sources[0])||{source:"Snowflake"}; S.expl=j.explanation||"";
+    localStorage.setItem("venturax_api_"+key,JSON.stringify({time:Date.now(),data:j}));
+    if(S.mode==="A"&&S.step>=4)render();
+  }catch(e){/* backend off: demo data stays */}
+}
+
+/* ============ STATE ============ */
+const S={step:1,mode:null,city:"Jaipur",budget:500000,niche:"cafe",risk:"balanced",prio:"payback",area:"Sanganer",actualRent:null,size:1,rent:20000,staff:18000,sales:500000,price:"same",prob:"sales",p:null,base:null,cmp:"",lang:"en",category:"general",scWoman:false,scSt:false,rural:false};
+const TITLES={en:["Mode","Location","Business","Assumptions","Dashboard"],hi:["मोड","स्थान","व्यवसाय","अनुमान","डैशबॉर्ड"]};
+const I18N={
+ en:{choose:"What would you like to do?",lead:"Choose a mode to complete the 5-step dashboard.",city:"City",budget:"Budget (₹)",back:"← Back",next:"Next →",dashboard:"Show dashboard →",storeSize:"Store size",small:"Small",medium:"Medium",large:"Large",area:"Area / locality / PIN",monthlyRent:"Monthly rent (₹)",staffCost:"Monthly staff cost (₹)",sales:"Monthly sales (₹, optional)",problem:"Main problem",lowSales:"Low sales",competition:"Too much competition",customers:"Not getting new customers",waste:"Stock is going to waste",prices:"Your prices vs local competitors (self-reported)",lower:"Lower",similar:"Similar",higher:"Higher",problemPricing:"Problem and pricing",problemLead:"These inputs shape the 30-day action plan.",disclaimer:"This is guidance, not a guarantee.",newAnalysis:"New analysis"},
+ hi:{choose:"आप क्या करना चाहते हैं?",lead:"5 आसान चरणों में अपना डैशबॉर्ड पूरा करें.",city:"शहर",budget:"बजट (₹)",back:"← पीछे",next:"आगे →",dashboard:"डैशबॉर्ड देखें →",storeSize:"दुकान का आकार",small:"छोटा",medium:"मध्यम",large:"बड़ा",area:"एरिया / पिनकोड",monthlyRent:"मासिक किराया (₹)",staffCost:"मासिक स्टाफ खर्च (₹)",sales:"मासिक बिक्री (₹, वैकल्पिक)",problem:"मुख्य समस्या",lowSales:"कम बिक्री",competition:"बहुत अधिक प्रतिस्पर्धा",customers:"नए ग्राहक नहीं आ रहे",waste:"स्टॉक बर्बाद हो रहा है",prices:"एरिया के मुकाबले हमारे दाम",lower:"कम",similar:"समान",higher:"ज्यादा",problemPricing:"समस्या और दाम",problemLead:"इन जानकारियों से 30-दिन का प्लान बनेगा.",disclaimer:"यह सलाह है, वित्तीय या कानूनी गारंटी नहीं.",newAnalysis:"नया विश्लेषण"}
+};
+function setLanguage(lang){
+ S.lang=lang;
+ document.documentElement.lang=lang==="hi"?"hi":"en";
+ document.getElementById("langEN").classList.toggle("on",lang==="en");
+ document.getElementById("langHI").classList.toggle("on",lang==="hi");
+ render();
+}
+const charts={};
+function mk(id,cfg){const el=document.getElementById(id);if(!el)return;if(charts[id])charts[id].destroy();charts[id]=new Chart(el,cfg)}
+if(window.Chart){Chart.defaults.color="#8f9bbd";Chart.defaults.borderColor="#242d4f"}
+function setS(k,v,rerender=true){S[k]=v;if(k==="niche"||k==="city"||k==="mode"){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl=""}if(rerender)render()}
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(e.target.type==="checkbox")S[k]=e.target.checked;else S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value;if(k==="city"){S.area=S.city==="Jaipur"?"Sanganer":"";S.actualRent=null;S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl="";render();return}if(k==="actualRent"){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl=""}if(k==="niche"){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl=""}if(S.step===5&&(k==="cmp"))drawReport();if(k.startsWith("sc")||k==="category"||k==="rural")updScheme()});
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k||e.target.type==="range")return;S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value});
+
+/* ============ SHELL / NAV ============ */
+function steps(){document.getElementById("steps").innerHTML=TITLES[S.lang].map((t,i)=>{const n=i+1,c=n===S.step?"on":n<S.step?"done":"";return`<div class="st ${c}" ${n<S.step?`onclick="go(${n})"`:""}><i>${n<S.step?"✓":n}</i>${t}</div>`}).join("")}
+function go(n){S.step=clamp(n,1,5);render();window.scrollTo(0,0)}
+function next(){if(S.step===1&&!S.mode)return alert(S.lang==="hi"?"कृपया एक मोड चुनें":"Please choose a mode");if(S.step===3&&S.mode!=="B"&&S.mode==="A"&&!S.niche)return;go(S.step+1)}
+function nav(last){const t=I18N[S.lang];return`<div class="nav"><button onclick="go(${S.step-1})" ${S.step===1?"disabled style='opacity:.4'":""}>${t.back}</button>${last?"":`<button class="p" onclick="next()">${S.step===4?t.dashboard:t.next}</button>`}</div>`}
+function nicheCards(){return`<div class="grid g4">${Object.keys(NICHES).map(k=>`<div class="opt ${S.niche===k?"sel":""}" onclick="setS('niche','${k}')"><b>${NICHES[k].ic} ${NICHES[k].label}</b><small>Setup ~${lakh(NICHES[k].setup)}</small></div>`).join("")}</div>`}
+const citySel=()=>`<select data-k="city">${Object.keys(CITIES).map(c=>`<option ${S.city===c?"selected":""}>${c}</option>`).join("")}</select>`;
+const htmlEscape=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+function areaField(){
+ const listId=S.city==="Jaipur"?"jaipurLocalitySuggestions":"";
+ const suggestions=listId?`<datalist id="${listId}">${JAIPUR_LOCALITIES.map(area=>`<option value="${area}">`).join("")}</datalist>`:"";
+ const placeholder=S.city==="Jaipur"?"e.g., Sanganer or Mansarovar":"Enter an area or PIN code";
+ const helper=listId?"Suggestions are examples; other Jaipur localities can be typed.":"Enter the area or PIN code to search.";
+ return`<div><label>${I18N[S.lang].area}</label><input type="text" data-k="area" ${listId?`list="${listId}"`:""} value="${htmlEscape(S.area)}" placeholder="${placeholder}" autocomplete="off"><small class="mut">${helper}</small>${suggestions}</div>`;
+}
+
+function render(){
+  steps();const m=document.getElementById("main");
+  const t=I18N[S.lang];
+  if(S.step===1){m.innerHTML=`<h2>${t.choose}</h2><p class="lead">${t.lead}</p>
+   <div class="grid g3">
+   <div class="opt ${S.mode==="A"?"sel":""}" onclick="setS('mode','A')"><b>💡 ${S.lang==="hi"?"मोड A":"Mode A"}</b><small>${S.lang==="hi"?"मेरे पास पहले से बिज़नेस आइडिया है। पूरा विश्लेषण, 3 परिदृश्य और कार्य योजना देखें।":"I already have a business idea. Get a full analysis, 3 scenarios, and an action plan."}</small></div>
+   <div class="opt ${S.mode==="B"?"sel":""}" onclick="setS('mode','B')"><b>🧭 ${S.lang==="hi"?"मोड B":"Mode B"}</b><small>${S.lang==="hi"?"बिज़नेस चुनने में मदद चाहिए। बजट में 5 सबसे अच्छे विकल्प देखें।":"I need help choosing a business. Get the top 5 suggestions within my budget."}</small></div>
+   <div class="opt ${S.mode==="C"?"sel":""}" onclick="setS('mode','C')"><b>🏪 ${S.lang==="hi"?"मोड C":"Mode C"}</b><small>${S.lang==="hi"?"मेरी दुकान है, इसे बढ़ाना है। हेल्थ चेक और 30-दिन की योजना देखें।":"I want to grow my existing store. Get a health check and 30-day plan."}</small></div></div>${nav()}${savedReportsHTML()}`}
+  if(S.step===2){m.innerHTML=`<h2>${S.lang==="hi"?`स्थान${S.mode==="C"?" और दुकान":" और बजट"}`:`Location${S.mode==="C"?" and store":" and budget"}`}</h2><p class="lead">Choose a locality to inspect real mapped businesses. Financial projections remain estimates unless you enter verified costs.</p>
+   <div class="card grid g3"><div><label>${t.city}</label>${citySel()}</div>${areaField()}
+   ${S.mode==="C"?`<div><label>${t.storeSize}</label><select data-k="size" data-t="n"><option value="0.7" ${S.size===.7?"selected":""}>${t.small}</option><option value="1" ${S.size===1?"selected":""}>${t.medium}</option><option value="1.5" ${S.size===1.5?"selected":""}>${t.large}</option></select></div>`
+   :`<div><label>${t.budget}</label><input type="number" step="50000" data-k="budget" data-t="n" value="${S.budget}"></div>`}
+   ${S.mode==="A"?`<div><label>Actual monthly rent (₹, optional)</label><input type="number" min="0" step="500" data-k="actualRent" data-t="n" value="${S.actualRent??""}" placeholder="Enter rent if known"><small class="mut">If entered, this replaces the rent estimate.</small></div>`:""}</div>${nav()}`}
+  if(S.step===3){
+   if(S.mode==="A")m.innerHTML=`<h2>Which business?</h2><p class="lead">Choose a business category.</p>${nicheCards()}${nav()}`;
+   if(S.mode==="B")m.innerHTML=`<h2>What is your risk appetite?</h2><p class="lead">This filters the recommendations.</p><div class="grid g3">
+     ${[["safe","🛡 Safe","The investment should recover under the conservative scenario"],["balanced","⚖ Balanced","Target payback within 2 years under the realistic scenario"],["aggr","🚀 Aggressive","Include options that recover under the realistic scenario"]].map(r=>`<div class="opt ${S.risk===r[0]?"sel":""}" onclick="setS('risk','${r[0]}')"><b>${r[1]}</b><small>${r[2]}</small></div>`).join("")}</div>${nav()}`;
+   if(S.mode==="C")m.innerHTML=`<h2>${S.lang==="hi"?"अपनी दुकान के बारे में":"About your store"}</h2><p class="lead">${S.lang==="hi"?"नीचे दिए शुरुआती खर्च के अनुमान बदलकर अपनी वास्तविक जानकारी भरें।":"Replace the illustrative starter values below with your actual costs and sales."}</p>${nicheCards()}
+     <div class="card grid g3" style="margin-top:16px"><div><label>${t.monthlyRent}</label><input type="number" data-k="rent" data-t="n" value="${S.rent}"></div>
+     <div><label>${t.staffCost}</label><input type="number" data-k="staff" data-t="n" value="${S.staff}"></div>
+     <div><label>${t.sales}</label><input type="number" data-k="sales" data-t="n" value="${S.sales}"></div></div>${nav()}`}
+  if(S.step===4){
+   if(S.mode==="A"){initP();m.innerHTML=`<h2>Adjust assumptions</h2><p class="lead">Adjust these illustrative financial estimates; verify local costs before relying on projections.</p>
+     <div class="card">${sliders()}</div><div class="grid g4" id="live"></div>${nav()}`;live()}
+   if(S.mode==="B")m.innerHTML=`<h2>What should be prioritized?</h2><p class="lead">The recommendations will be ranked accordingly.</p><div class="grid g3">
+     ${[["payback","⏱ Faster payback","Shortest payback period"],["invest","💰 Lower investment","Lowest setup cost"],["net","📈 Higher earnings","Highest realistic monthly net"]].map(r=>`<div class="opt ${S.prio===r[0]?"sel":""}" onclick="setS('prio','${r[0]}')"><b>${r[1]}</b><small>${r[2]}</small></div>`).join("")}</div>${nav()}`;
+   if(S.mode==="C")m.innerHTML=`<h2>${t.problemPricing}</h2><p class="lead">${t.problemLead}</p><div class="card grid g2">
+     <div><label>${t.problem}</label><select data-k="prob">${[["sales",t.lowSales],["comp",t.competition],["cust",t.customers],["waste",t.waste]].map(o=>`<option value="${o[0]}" ${S.prob===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>
+     <div><label>${t.prices}</label><select data-k="price">${[["low",t.lower],["same",t.similar],["high",t.higher]].map(o=>`<option value="${o[0]}" ${S.price===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div></div>${nav()}`}
+  if(S.step===5){m.innerHTML=`<div id="rep"></div>${nav(true)}`;drawReport()}
+}
+function initP(){if(!S.p){S.p=defaults(S.city,S.niche);if(S.actualRent!==null)S.p.rent=S.actualRent;S.base={...S.p}}loadLive()}
+function sliders(){const p=S.p,b=S.base;const f=(k,l,a,z,st)=>`<div class="sl"><span>${l}</span><input type="range" min="${a}" max="${z}" step="${st}" value="${p[k]}" oninput="S.p.${k}=+this.value;refresh()"><b id="v_${k}"></b></div>`;
+ return f("cust","Customers / day",Math.max(2,Math.round(b.cust*.3)),Math.round(b.cust*2.2),1)+f("ticket","Avg bill (₹)",Math.round(b.ticket*.5),Math.round(b.ticket*2),5)+f("margin","Margin %",5,80,1)+f("rent","Rent / month",Math.round(b.rent*.4),Math.round(b.rent*2.5),500)+f("staff","Staff / month",0,Math.round(b.staff*2.5),500)+f("other","Other / month",0,Math.round(b.other*3),500)}
+function labels(){for(const k in S.p){const e=document.getElementById("v_"+k);if(e)e.textContent=k==="margin"?S.p[k]+"%":k==="cust"?S.p[k]:inr(S.p[k])}}
+const refresh=()=>{labels();S.step===4?live():updReport()};
+const kpi=(l,v,s,c="")=>`<div class="kpi"><small>${l}</small><div class="v ${c}">${v}</div><div class="s">${s||""}</div></div>`;
+function live(){labels();const r=cash(S.p,SCN.r,S.budget),st=steady(S.p,SCN.r),be=beCust(S.p);
+ document.getElementById("live").innerHTML=kpi("Estimated payback",r.pay?r.pay+" months":"Not recovered","based on editable assumptions",r.pay?"ok":"bad")+kpi("Estimated net / month",inr(st.net),"realistic scenario",st.net<0?"bad":"ok")+kpi("Estimated break-even",isFinite(be)?Math.ceil(be)+"/day":"—","customers per day")+kpi("Financial data","Estimate","Not verified for this locality")}
+
+function speakReport(){
+ if(!("speechSynthesis" in window)){alert("Voice output is not supported in this browser.");return}
+ const text=document.getElementById("rep")?.innerText||shareText;
+ speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text.slice(0,3500));
+ utterance.lang=S.lang==="hi"?"hi-IN":"en-IN";
+ speechSynthesis.speak(utterance);
+}
+
+let voiceRecognition=null;
+function startVoice(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const fab=document.getElementById("voiceFab");
+ if(!SR){alert(S.lang==="hi"?"यह ब्राउज़र आवाज़ इनपुट नहीं देता।":"This browser does not support voice input.");return}
+ if(voiceRecognition){voiceRecognition.stop();return}
+ voiceRecognition=new SR();
+ voiceRecognition.lang=S.lang==="hi"?"hi-IN":"en-IN";
+ voiceRecognition.interimResults=false;
+ voiceRecognition.continuous=false;
+ fab.classList.add("listening");
+ voiceRecognition.onresult=e=>{
+  const text=e.results[0][0].transcript.trim();
+  const active=document.activeElement;
+  if(active&&active.matches("input[type=text],input[type=number],input:not([type])")){
+   active.value=text.replace(/[^0-9]/g,"")||text;
+   active.dispatchEvent(new Event("input",{bubbles:true}));
+  }else if(S.step===2){
+   S.area=text;
+   render();
+  }
+ };
+ voiceRecognition.onend=()=>{fab.classList.remove("listening");voiceRecognition=null};
+ voiceRecognition.onerror=()=>{fab.classList.remove("listening");voiceRecognition=null};
+ voiceRecognition.start();
+}
+
+function getSavedReports(){
+ try{return JSON.parse(localStorage.getItem("venturax_saved_reports")||"[]")}catch(e){return[]}
+}
+function savedReportsHTML(){
+ const reports=getSavedReports();
+ if(!reports.length)return "";
+ return `<div class="card"><h3>${S.lang==="hi"?"सहेजे गए रिपोर्ट":"Saved reports"} <span class="mut sm2">(${reports.length}/2 free)</span></h3><table><tr><th>Business</th><th>City</th><th>Area</th><th>Saved</th></tr>`+reports.map(r=>`<tr><td>${NICHES[r.niche]?.label||r.niche}</td><td>${htmlEscape(r.city)}</td><td>${htmlEscape(r.area||"—")}</td><td>${new Date(r.savedAt).toLocaleDateString()}</td></tr>`).join("")+`</table></div>`;
+}
+function schemeHTML(){
+ return `<div class="grid g2">
+  <div><label>Business category</label><select data-k="category"><option value="general" ${S.category==="general"?"selected":""}>General</option><option value="startup" ${S.category==="startup"?"selected":""}>Startup / innovation</option><option value="micro" ${S.category==="micro"?"selected":""}>Micro enterprise</option></select></div>
+  <div class="grid g3"><label><input type="checkbox" data-k="scWoman" ${S.scWoman?"checked":""}> Woman applicant</label><label><input type="checkbox" data-k="scSt" ${S.scSt?"checked":""}> SC/ST applicant</label><label><input type="checkbox" data-k="rural" ${S.rural?"checked":""}> Rural location</label></div>
+ </div><div id="schemeResults" style="margin-top:12px"></div>`;
+}
+function eligibleSchemes(){
+ const rows=[
+  {name:"MUDRA - Shishu",type:"micro",need:0,limit:50000,tag:"Micro loan",why:"Business loan below ₹50K"},
+  {name:"MUDRA - Kishor",type:"micro",need:50001,limit:500000,tag:"Micro/small loan",why:"Loan from ₹50K to ₹5L"},
+  {name:"MUDRA - Tarun",type:"micro",need:500001,limit:1000000,tag:"Growth loan",why:"Loan from ₹5L to ₹10L"},
+  {name:"PMEGP",type:"general",need:0,limit:1000000,tag:"Subsidy scheme",why:"New manufacturing or service project"},
+  {name:"Stand-Up India",type:"general",need:1000000,limit:10000000,tag:"Special-category loan",why:"Eligible only for woman or SC/ST entrepreneur"},
+  {name:"State Startup Scheme",type:"startup",need:0,limit:5000000,tag:"Seed support",why:"Registered startup or innovation project"}
+ ];
+ const budget=S.budget;
+ return rows.filter(x=>x.limit>=budget&&(!((x.name==="Stand-Up India")&&!S.scWoman&&!S.scSt))&&(x.type==="general"||x.type===S.category)).slice(0,5);
+}
+function updScheme(){
+ const el=document.getElementById("schemeResults");if(!el)return;
+ const rows=eligibleSchemes();
+ el.innerHTML=rows.length?`<table><tr><th>Scheme</th><th>Type</th><th>Why you may qualify</th></tr>`+rows.map(x=>`<tr><td>${x.name}</td><td><span class="pill lo">${x.tag}</span></td><td>${x.why}</td></tr>`).join("")+`</table>`:`<p class="mut">No exact demo match found. Verify eligibility on the official scheme portal.</p>`;
+}
+
+function getNews(){
+ const base={
+  Jaipur:[["Local retail demand rises during wedding season","medium"],["FSSAI compliance checks increased","high"]],
+  Delhi:[["Metro footfall recovery improves retail traffic","low"],["Commercial rent prices remain elevated","high"]],
+  Mumbai:[["Festival demand expected to increase in retail zones","low"],["High rent and delivery costs pressure margins","high"]],
+  Bengaluru:[["Tech-area weekday footfall is increasing","low"],["Competition in cafe and cloud-kitchen segments is rising","high"]],
+  Pune:[["Student demand strong near education hubs","low"],["Co-working and service demand improving","medium"]],
+  Indore:[["Local festival sales are expected to rise","low"],["Stock and wholesale supply costs remain stable","medium"]],
+  Kota:[["Exam-season demand may increase stationery sales","low"],["Student housing traffic is seasonal","medium"]],
+  Jodhpur:[["Tourist and wedding demand may increase","low"],["Seasonal product planning is important","medium"]]
+ };
+ return base[S.city]||base.Jaipur;
+}
+function newsHTML(){
+ return `<table><tr><th>Demo update</th><th>Impact</th></tr>`+getNews().map(x=>`<tr><td>${x[0]}</td><td><span class="pill ${x[1]==="high"?"hi":x[1]==="medium"?"md":"lo"}">${x[1]}</span></td></tr>`).join("")+`</table>`;
+}
+
+function saveReport(){
+ const report={savedAt:new Date().toISOString(),city:S.city,area:S.area,niche:S.niche,mode:S.mode,budget:S.budget,lang:S.lang,html:document.getElementById("rep")?.innerHTML||""};
+ const key="venturax_saved_reports";
+ let reports=[];try{reports=JSON.parse(localStorage.getItem(key)||"[]")}catch(e){reports=[]}
+ const freeLimit=2;
+ if(reports.length>=freeLimit){alert("Free demo limit reached: 2 saved reports. You can still download a PDF.");return}
+ reports.unshift(report);localStorage.setItem(key,JSON.stringify(reports.slice(0,10)));
+ alert("Report saved locally.");
+}
+
+/* ============ REPORTS ============ */
+function drawReport(){S.mode==="A"?reportA():S.mode==="B"?reportB():reportC()}
+const head=(t,s)=>`<div class="row"><div><h2>${t}</h2><p class="lead" style="margin:0 0 14px">${s}</p></div><div class="right row noprint"><button class="sm" onclick="downloadPDF()">⬇ ${S.lang==="hi"?"PDF डाउनलोड":"Download PDF"}</button><button class="sm" onclick="saveReport()">💾 ${S.lang==="hi"?"सहेजें":"Save"}</button><button class="sm" onclick="speakReport()">🔊 ${S.lang==="hi"?"सुनें":"Listen"}</button><button class="sm" onclick="window.print()">🖨 ${S.lang==="hi"?"प्रिंट":"Print"}</button><button class="sm" onclick="share()">WhatsApp</button><button class="sm" onclick="S.step=1;S.mode=null;render()">${S.lang==="hi"?"नया विश्लेषण":"New analysis"}</button></div></div>`;
+let shareText="VENTURAX AI report";
+const share=()=>window.open("https://wa.me/?text="+encodeURIComponent(shareText+"\n(Guidance only, not a guarantee)"),"_blank");
+
+async function downloadPDF(){
+ if(typeof html2pdf==="undefined"){
+  alert(S.lang==="hi"?"PDF लाइब्रेरी उपलब्ध नहीं है। प्रिंट विकल्प का उपयोग करें।":"PDF library unavailable. Use the print option.");
+  window.print();
+  return;
+ }
+ const source=document.getElementById("rep");
+ if(!source)return;
+ const clone=source.cloneNode(true);
+ clone.classList.add("pdf-report");
+ clone.querySelectorAll(".noprint").forEach(el=>el.remove());
+ clone.querySelectorAll(".map").forEach(el=>{el.style.height="220px"});
+ const loading=document.createElement("div");
+ loading.className="pdf-loading";
+ loading.textContent=S.lang==="hi"?"PDF तैयार हो रहा है...":"Preparing PDF...";
+ document.body.appendChild(loading);
+ const name=NICHES[S.niche]?.label||"VENTURAX";
+ const fileName="VENTURAX-"+name.replace(/[^a-z0-9]+/gi,"-")+"-"+S.city+".pdf";
+ try{
+  await html2pdf().set({
+   margin:[8,8,8,8],
+   filename:fileName,
+   image:{type:"jpeg",quality:.92},
+   html2canvas:{scale:2,useCORS:true,backgroundColor:"#0b1020"},
+   jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+   pagebreak:{mode:["css","legacy"]}
+  }).from(clone).save();
+ }catch(e){
+  alert(S.lang==="hi"?"PDF डाउनलोड नहीं हो सका। प्रिंट से PDF सहेजें।":"PDF download failed. Use print to save it as PDF.");
+  window.print();
+ }finally{
+  loading.remove();
+ }
+}
+
+function reportA(){initP();const n=NICHES[S.niche],need=needed(S.niche,S.city);
+ document.getElementById("rep").innerHTML=head(`${n.ic} ${n.label} · ${S.city}`,`Area: ${htmlEscape(S.area||"not specified")} · Budget ${lakh(S.budget)} · Financial inputs: ${S.src?htmlEscape(S.src.source):META.name}`)+
+ `<div class="grid g4" id="kp"></div>
+  <div id="warn" style="margin:14px 0"></div>
+  <div class="card"><h3>Mapped businesses near ${htmlEscape(S.area||S.city)}</h3><div id="competitionMap" class="map"></div><p id="mapStatus" class="sm2 mut">Loading OpenStreetMap location and business data...</p><p class="sm2 mut">OpenStreetMap coverage is incomplete; mapped places are not a complete business register.</p></div>
+  <div class="grid g3" id="sc"></div>
+  <div class="grid g2" style="margin-top:16px"><div class="card"><div class="row"><h3>Cumulative cash vs months</h3><select class="right noprint" style="width:auto" data-k="cmp"><option value="">Compare with…</option>${Object.keys(NICHES).filter(k=>k!==S.niche).map(k=>`<option value="${k}" ${S.cmp===k?"selected":""}>${NICHES[k].label}</option>`).join("")}</select></div><div class="chart"><canvas id="c1"></canvas></div></div>
+  <div class="card"><h3>Realistic cost split / month</h3><div class="chart"><canvas id="c2"></canvas></div></div></div>
+  <div class="grid g2"><div class="card"><h3>Edit assumptions (live)</h3>${sliders()}</div><div class="card"><h3>Gross profit vs fixed cost</h3><div class="chart"><canvas id="c3"></canvas></div></div></div>
+  <div id="cmpbox"></div>
+  <div class="grid g2"><div class="card"><h3>Risks & mitigation</h3>${risks(S.niche)}</div><div class="card"><h3>Step-by-step plan</h3><ol><li><b>Week 1-2:</b> Area survey, competitor visits, final location</li><li><b>Week 2-4:</b> Licences: ${n.lic}</li><li><b>Week 4-8:</b> Setup (~${lakh(need)}): interiors, equipment, stock</li><li><b>Week 8-10:</b> Hiring, training, suppliers</li><li><b>Week 10-12:</b> Google Business Profile, Instagram, WhatsApp + soft launch</li></ol></div></div>
+  ${S.expl?`<div class="card"><h3>🤖 AI explanation</h3><p style="white-space:pre-wrap">${S.expl.replace(/</g,"&lt;")}</p><p class="sm2 mut">AI explains only the figures supplied above.</p></div>`:""}
+  <div class="card"><h3>Scheme eligibility checker</h3>${schemeHTML()}<p class="mut sm2">Demo eligibility only. Verify current limits and documents on the official scheme portal.</p></div>
+  <div class="card"><h3>Local market updates</h3><div class="alert-card">${newsHTML()}</div></div>
+  <div class="card"><h3>Transparency panel</h3><div id="tr"></div></div>`;
+ updReport();updScheme();loadCompetitionMap(S.niche,S.city,S.area)}
+function risks(k){const lic=["medical","cafe","cloud"].includes(k);const r=[["Demand is lower than estimated","md","Survey the area for 2 weeks and use soft-launch offers"],["Competition increases","hi","Differentiate the menu or service, create a loyalty program, and complete a Google Business Profile"],["Rent or costs increase","md","Use a three-year lease lock-in where possible and target rent at 10-12% of revenue"],["Licence delay",lic?"hi":"lo","Apply early: "+NICHES[k].lic],["Cash shortage in 3 months","hi","Reserve six months of working capital"]],L={hi:"High",md:"Medium",lo:"Low"};
+ return`<table><tr><th>Risk</th><th>Prob.</th><th>Fix</th></tr>${r.map(x=>`<tr><td>${x[0]}</td><td><span class="pill ${x[1]}">${L[x[1]]}</span></td><td>${x[2]}</td></tr>`).join("")}</table>`}
+function updReport(){const p=S.p,n=NICHES[S.niche],B=S.budget;labels();
+ const R={};for(const k of["o","r","c"])R[k]={st:steady(p,SCN[k]),cf:cash(p,SCN[k],B)};
+ const be=beCust(p),rr=R.r;
+ document.getElementById("kp").innerHTML=kpi("Realistic payback",rr.cf.pay?rr.cf.pay+" months":"Not recovered","investment "+lakh(B),rr.cf.pay?"ok":"bad")+kpi("Net / month",inr(rr.st.net),"estimate",rr.st.net<0?"bad":"ok")+kpi("Break-even",isFinite(be)?Math.ceil(be)+"/day":"—","estimated customers per day")+kpi("Financial data","Estimate","Not verified for this locality");
+ const need=needed(S.niche,S.city);
+ document.getElementById("warn").innerHTML=B<need?`<span class="warn">⚠ Estimated ${n.label} setup cost is about ${lakh(need)}; the current budget is lower. Consider a smaller scope or funding options.</span>`:`<span class="ok">✓ Budget covers the illustrative setup estimate of about ${lakh(need)}.</span>`;
+ document.getElementById("sc").innerHTML=["o","r","c"].map(k=>{const s=SCN[k],x=R[k];return`<div class="scn ${s.cls}"><h4>${s.name} · estimate</h4><div class="big">${x.cf.pay?x.cf.pay+" months":"No payback"}</div><table><tr><td>Est. customers/day</td><td>${Math.round(x.st.cust)}</td></tr><tr><td>Est. avg bill</td><td>${inr(p.ticket*s.t)}</td></tr><tr><td>Est. revenue/month</td><td>${inr(x.st.rev)}</td></tr><tr><td>Est. margin</td><td>${Math.round((p.margin/100+s.m)*100)}%</td></tr><tr><td>Est. fixed costs</td><td>${inr(x.st.fixed)}</td></tr><tr><td><b>Est. net/month</b></td><td class="${x.st.net<0?"bad":"ok"}"><b>${inr(x.st.net)}</b></td></tr></table></div>`}).join("");
+ const labelsX=Array.from({length:37},(_,i)=>i),ds=["o","r","c"].map(k=>({label:SCN[k].name,data:cash(p,SCN[k],B,36).cum,borderColor:SCN[k].col,pointRadius:0,tension:.2}));
+ if(S.cmp){const q=defaults(S.city,S.cmp),inv=Math.max(B,0);ds.push({label:NICHES[S.cmp].label+" (realistic)",data:cash(q,SCN.r,inv,36).cum,borderColor:"#e9edf8",borderDash:[6,4],pointRadius:0,tension:.2})}
+ mk("c1",{type:"line",data:{labels:labelsX,datasets:ds},options:{maintainAspectRatio:false,scales:{x:{title:{display:true,text:"Months"}}}}});
+ const cogs=rr.st.rev*(1-p.margin/100);
+ mk("c2",{type:"doughnut",data:{labels:["Stock/COGS","Rent","Staff","Other","Net"],datasets:[{data:[cogs,p.rent,p.staff,p.other,Math.max(rr.st.net,0)].map(Math.round),backgroundColor:["#8b5cf6","#ef5b6b","#f2b441","#6c8cff","#2fbf8a"],borderWidth:0}]},options:{maintainAspectRatio:false}});
+ mk("c3",{type:"bar",data:{labels:["Optimistic","Realistic","Conservative"],datasets:[{label:"Gross profit",data:["o","r","c"].map(k=>Math.round(R[k].st.gp)),backgroundColor:"#6c8cff"},{label:"Fixed cost",data:["o","r","c"].map(k=>Math.round(R[k].st.fixed)),backgroundColor:"#ef5b6b"}]},options:{maintainAspectRatio:false}});
+ const cb=document.getElementById("cmpbox");
+ if(S.cmp){const q=defaults(S.city,S.cmp),c1=cash(q,SCN.r,B),s1=steady(q,SCN.r);cb.innerHTML=`<div class="card"><h3>Compare (realistic)</h3><table><tr><th></th><th>${n.label}</th><th>${NICHES[S.cmp].label}</th></tr><tr><td>Payback</td><td>${rr.cf.pay||"✗"}</td><td>${c1.pay||"✗"}</td></tr><tr><td>Net/month</td><td>${inr(rr.st.net)}</td><td>${inr(s1.net)}</td></tr><tr><td>Typical setup</td><td>${lakh(need)}</td><td>${lakh(needed(S.cmp,S.city))}</td></tr></table></div>`}else cb.innerHTML="";
+ document.getElementById("tr").innerHTML=`<table><tr><th>Financial dataset</th><td>${S.src?htmlEscape(S.src.source)+" (updated "+htmlEscape(S.src.updated)+")":META.name}</td></tr><tr><th>Financial data quality</th><td>Customers/day, ticket size, margin, staff, and setup costs are illustrative estimates, not verified Jaipur-locality figures.</td></tr><tr><th>Rent</th><td>${S.actualRent===null?"Estimated default; enter a confirmed rent to replace it.":"User-entered rent; verify against the lease."}</td></tr><tr><th>Location data</th><td>OpenStreetMap-tagged businesses within 2 km; map coverage can be incomplete.</td></tr><tr><th>Formula</th><td>Net = customers × bill × ${DAYS} days × margin − rent − staff − other</td></tr><tr><th>Ramp-up</th><td>Month 1-3 customers at ${RAMP.map(x=>x*100+"%").join(", ")}</td></tr><tr><th>Scenarios</th><td>Optimistic: cust ×1.35, bill ×1.05, margin +3pt, rent ×0.95 · Conservative: cust ×0.6, bill ×0.95, margin −3pt, rent ×1.1</td></tr></table><p class="sm2 mut">AI explains the estimates; it does not provide or verify market data. Guidance only, not a guarantee.</p>`;
+ shareText=`VENTURAX: ${n.label}, ${S.area}, ${S.city}, budget ${lakh(B)}\nEstimated realistic payback: ${rr.cf.pay?rr.cf.pay+" months":"not recovered"}, estimated net/month ${inr(rr.st.net)}, break-even ${isFinite(be)?Math.ceil(be):"-"} customers/day`}
+
+function reportB(){const city=S.city,B=S.budget;
+ let rows=Object.keys(NICHES).filter(k=>needed(k,city)<=B).map(k=>{const p=defaults(city,k),r=cash(p,SCN.r,B),o=cash(p,SCN.o,B),c=cash(p,SCN.c,B);return{k,p,pay:r.pay,o:o.pay,c:c.pay,net:steady(p,SCN.r).net,need:needed(k,city)}}).filter(x=>x.pay);
+ rows=rows.filter(x=>S.risk==="safe"?x.c:S.risk==="balanced"?(x.c||x.pay<=24):true);
+ rows.sort((a,b)=>S.prio==="payback"?a.pay-b.pay:S.prio==="invest"?a.need-b.need:b.net-a.net);rows=rows.slice(0,5);
+ shareText=`VENTURAX top businesses in ${city} · ${S.area}: `+rows.map(x=>NICHES[x.k].label).join(", ");
+ if(!rows.length){document.getElementById("rep").innerHTML=head("No match found","Increase the budget or choose a different risk appetite")+`<div class="card warn">No viable business matched this budget and risk filter. Explore MUDRA or PMEGP funding.</div>`;return}
+ document.getElementById("rep").innerHTML=head(`Top ${rows.length} businesses · ${city}`,`Area: ${htmlEscape(S.area||"not specified")} · Budget ${lakh(B)} · risk: ${S.risk} · priority: ${S.prio}`)+
+ `<div class="card"><h3>Realistic payback (months)</h3><div class="chart"><canvas id="b1"></canvas></div></div>
+ <div class="grid g2">${rows.map((x,i)=>{const n=NICHES[x.k];return`<div class="card"><div class="row"><h3 style="margin:0">#${i+1} ${n.ic} ${n.label}</h3><button class="p sm right" onclick="S.mode='A';S.niche='${x.k}';S.p=null;go(5)">Full analysis →</button></div>
+ <div class="grid g3" style="margin:12px 0"><div><div class="big">${x.pay}m</div><div class="sm2 mut">payback</div></div><div><div class="big">${inr(x.net)}</div><div class="sm2 mut">net/month</div></div><div><div class="big">${x.o||"—"}/${x.c||"✗"}</div><div class="sm2 mut">opt / cons (m)</div></div></div>
+ <div class="sm2 mut">Estimated margin ~${x.p.margin}% · estimated ~${x.p.cust} customers/day · costs are illustrative · Licence: ${n.lic}</div></div>`}).join("")}</div>
+ <div class="card"><h3>Mapped businesses near ${htmlEscape(S.area||city)} · top recommendation: ${NICHES[rows[0].k].label}</h3><div id="competitionMap" class="map"></div><p id="mapStatus" class="sm2 mut">Loading OpenStreetMap location and business data...</p><p class="sm2 mut">OpenStreetMap coverage is incomplete; mapped places are not a complete business register.</p></div>
+ <div class="card"><h3>Transparency</h3><p class="sm2 mut">${META.name} (${META.updated}). Demand, ticket, margin, and cost values are estimates—not verified locality-level data. Real nearby business locations come from OpenStreetMap.</p></div>`;
+ loadCompetitionMap(rows[0].k,city,S.area);
+ mk("b1",{type:"bar",data:{labels:rows.map(x=>NICHES[x.k].label),datasets:[{label:"Payback (months)",data:rows.map(x=>x.pay),backgroundColor:"#6c8cff"}]},options:{indexAxis:"y",maintainAspectRatio:false,plugins:{legend:{display:false}}}})}
+
+const MAP_CITIES={
+ Jaipur:[26.9124,75.7873],Delhi:[28.6139,77.2090],Mumbai:[19.0760,72.8777],
+ Bengaluru:[12.9716,77.5946],Pune:[18.5204,73.8567],Indore:[22.7196,75.8577],
+ Kota:[25.2138,75.8648],Jodhpur:[26.2389,73.0243]
+};
+const MAP_TAGS={
+ cafe:'["amenity"~"cafe|restaurant"]',
+ kirana:'["shop"~"convenience|supermarket|grocery"]',
+ salon:'["shop"="hairdresser"]',
+ medical:'["amenity"="pharmacy"]',
+ mobile:'["shop"="mobile_phone"]',
+ cloud:'["amenity"~"restaurant|fast_food"]',
+ stationery:'["shop"="stationery"]',
+ clothing:'["shop"~"clothes|boutique"]'
+};
+const OSM_MAP_CACHE=new Map();
+async function fetchWithTimeout(url,options,timeoutMs){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{return await fetch(url,{...options,signal:controller.signal})}
+ finally{clearTimeout(timer)}
+}
+async function loadCompetitionMap(niche,city,area){
+ const mapEl=document.getElementById("competitionMap");
+ const status=document.getElementById("mapStatus");
+ const countEl=document.getElementById("competitionCount");
+ if(!mapEl)return;
+ if(typeof L==="undefined"){
+  if(status)status.textContent="Map library unavailable; no location data was loaded.";
+  if(countEl)countEl.textContent="—";
+  return;
+ }
+ const fallback=MAP_CITIES[city]||MAP_CITIES.Jaipur;
+ const map=L.map(mapEl).setView(fallback,13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+ L.circle(fallback,{radius:2000,color:"#6c8cff",fillColor:"#6c8cff",fillOpacity:.08}).addTo(map);
+ L.marker(fallback,{title:"City center"}).addTo(map).bindPopup("City center fallback; selected locality not resolved.");
+ try{
+  const locality=String(area||"").trim();
+  if(!locality){
+   if(status)status.textContent="Enter a locality or PIN code to look up nearby mapped businesses.";
+   if(countEl)countEl.textContent="—";
+   return;
+  }
+  const query=[locality,city,"India"].filter(Boolean).join(", ");
+  const cacheKey=[niche,query.toLowerCase()].join("|");
+  let center,elements,matchedLocation,dataTime,fromCache=false;
+  const cached=OSM_MAP_CACHE.get(cacheKey);
+  if(cached&&Date.now()-cached.time<600000){
+   center=cached.center;
+   elements=cached.elements;
+   matchedLocation=cached.location;
+   dataTime=cached.time;
+   fromCache=true;
+  }else{
+   const geo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(query),{headers:{Accept:"application/json"}},12000);
+   if(!geo.ok)throw new Error("Location lookup returned HTTP "+geo.status);
+   if(!(geo.headers.get("content-type")||"").includes("json"))throw new Error("Location lookup returned non-JSON data");
+   const places=await geo.json();
+   if(!places.length){
+    if(status)status.textContent=`Could not locate "${locality}, ${city}". Check the area name or PIN code.`;
+    if(countEl)countEl.textContent="—";
+    return;
+   }
+   center=[parseFloat(places[0].lat),parseFloat(places[0].lon)];
+   matchedLocation=places[0].display_name||query;
+   if(!center.every(Number.isFinite))throw new Error("Location lookup returned invalid coordinates");
+   const [lat,lon]=center;
+   const overpass='[out:json][timeout:20];(nwr'+MAP_TAGS[niche]+'(around:2000,'+lat+','+lon+'););out center 100;';
+   const response=await fetchWithTimeout("https://overpass-api.de/api/interpreter",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(overpass)},25000);
+   if(!response.ok)throw new Error("Business lookup returned HTTP "+response.status);
+   if(!(response.headers.get("content-type")||"").includes("json"))throw new Error("Business lookup returned non-JSON data");
+   const data=await response.json();
+   if(data.remark)throw new Error(data.remark);
+   elements=(data.elements||[]).filter(el=>el.tags);
+   dataTime=Date.now();
+   OSM_MAP_CACHE.set(cacheKey,{time:dataTime,center,elements,location:matchedLocation});
+  }
+  map.setView(center,14);
+  map.eachLayer(layer=>{if(layer instanceof L.Circle||layer instanceof L.Marker)map.removeLayer(layer)});
+  L.circle(center,{radius:2000,color:"#6c8cff",fillColor:"#6c8cff",fillOpacity:.08}).addTo(map);
+  L.marker(center,{title:"Selected locality"}).addTo(map).bindPopup("Mapped locality center; 2 km search radius").openPopup();
+  const bounds=[center];
+  elements.forEach(el=>{
+   const lat=typeof el.lat==="number"?el.lat:el.center?.lat;
+   const lon=typeof el.lon==="number"?el.lon:el.center?.lon;
+   if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+   const point=[lat,lon];
+   const name=el.tags.name||el.tags.brand||el.tags.operator||NICHES[niche].label;
+   L.circleMarker(point,{radius:5,color:"#ef5b6b",fillColor:"#ef5b6b",fillOpacity:.9}).addTo(map).bindPopup(name);
+   bounds.push(point);
+  });
+  if(bounds.length>1)map.fitBounds(bounds,{padding:[25,25]});
+  const count=elements.length;
+  const countLabel=count>=100?"100+":String(count);
+  const checkedAt=new Date(dataTime).toLocaleTimeString();
+  if(status)status.textContent=`${fromCache?"Cached":"Fetched"} ${countLabel} matching mapped places within 2 km of ${matchedLocation} at ${checkedAt}. Coverage is incomplete; this is not a full business census.`;
+  if(countEl)countEl.textContent=countLabel;
+ }catch(e){
+  const reason=e.name==="AbortError"?"request timed out":e.message;
+  if(status)status.textContent="OpenStreetMap lookup failed: "+reason;
+  if(countEl)countEl.textContent="—";
+ }
+}
+
+function reportC(){const n=NICHES[S.niche],sz=S.size,fixed=S.rent+S.staff+n.other*sz,be=fixed/n.margin,sales=S.sales||0;
+ const head2=sales?(sales-be)/be*100:null,health=sales?clamp(Math.round(50+head2/2),5,98):null;
+ const hi=S.lang==="hi";
+ const pr=hi?({low:"आपने बताया कि आपके दाम स्थानीय प्रतिस्पर्धियों से कम हैं। मौजूदा कीमतों का सर्वे करके तेजी से बिकने वाली वस्तुओं पर 3-5% बढ़ोतरी पर विचार करें।",same:"आपने बताया कि आपके दाम स्थानीय प्रतिस्पर्धियों जैसे हैं। कीमतों की पुष्टि के लिए स्थानीय सर्वे करें; कॉम्बो से बिल बढ़ाएं।",high:"आपने बताया कि आपके दाम स्थानीय प्रतिस्पर्धियों से ज्यादा हैं। कीमतों की तुलना के लिए स्थानीय सर्वे करें और गुणवत्ता को स्पष्ट करें।"})[S.price]:({low:"You indicated your prices are below local competitors. Verify with a current area survey before changing fast-moving item prices.",same:"You indicated your prices are similar to local competitors. Confirm with a current area survey; bundles may increase bill size.",high:"You indicated your prices are above local competitors. Survey current local prices and make premium quality clear."})[S.price];
+ const wk=hi?["सप्ताह 1: जांच और तुरंत सुधार","सप्ताह 2: डिजिटल सेटअप","सप्ताह 3: ऑफर और स्टॉक सुधार","सप्ताह 4: नतीजा देखें और दोहराएं"]:["Week 1: Audit & quick wins","Week 2: Digital setup","Week 3: Offers & stock fix","Week 4: Measure & repeat"];
+ shareText=`VENTURAX shop health: ${n.label}, ${S.area}, ${S.city}. Estimated break-even sales ${inr(be)}/month`+(sales?`, current ${inr(sales)} (${head2>=0?"+":""}${head2.toFixed(0)}%)`:"");
+ document.getElementById("rep").innerHTML=head(`${n.ic} ${n.label} · health check`,`${S.city} · ${htmlEscape(S.area)} · financial inputs are estimates`)+
+ `<div class="grid g4">${kpi("Health score",health===null?"—":health+"/100","estimate from entered sales/costs",health===null?"":health>=50?"ok":"bad")}${kpi("Break-even sales",inr(be),"estimated per month")}${kpi("Need per day","~"+inr(be/DAYS),DAYS+" working days")}${`<div class="kpi"><small>OSM-mapped places (2 km)</small><div class="v" id="competitionCount">—</div><div class="s">coverage may be incomplete</div></div>`}</div>
+ <div class="card" style="margin-top:16px"><h3>Mapped businesses near ${htmlEscape(S.area)}</h3><div id="competitionMap" class="map"></div><p id="mapStatus" class="sm2 mut">Loading OpenStreetMap location and business data...</p><p class="sm2 mut">OpenStreetMap coverage is incomplete; mapped places are not a complete business register.</p></div>
+ <div class="grid g2" style="margin-top:16px"><div class="card"><h3>Sales vs break-even</h3><div class="chart"><canvas id="k1"></canvas></div>${sales?`<p class="${head2>=0?"ok":"bad"}">Your sales are ${Math.abs(head2).toFixed(0)}% ${head2>=0?"above":"below"} break-even.</p>`:""}</div>
+ <div class="card"><h3>Monthly cost split</h3><div class="chart"><canvas id="k2"></canvas></div></div></div>
+ <div class="grid g2"><div class="card"><h3>Stock to add and reduce</h3><div class="grid g2"><div><b class="ok">Add</b><ul>${n.stock.map(x=>`<li>${x}</li>`).join("")}</ul></div><div><b class="warn">Reduce</b><ul>${n.cut.map(x=>`<li>${x}</li>`).join("")}</ul></div></div></div>
+ <div class="card"><h3>Estimated peak time & season</h3><p>${n.peak}</p><h3 style="margin-top:14px">Pricing input (self-reported)</h3><p>${pr}</p></div></div>
+ <div class="grid g2"><div class="card"><h3>Digital growth steps</h3><ul><li>Create a Google Business Profile</li><li>Create a WhatsApp Business catalog</li><li>Place a UPI QR code at the counter</li><li>Offer local delivery within 2-3 km</li></ul></div>
+ <div class="card"><h3>Risk alerts</h3><ul><li>If a supermarket or mall opens nearby, emphasize delivery and personal service</li><li>If rent increases, negotiate before lease renewal</li><li>For online competition, promote WhatsApp orders and repeat-customer offers</li></ul></div></div>
+ <div class="grid g2"><div class="card"><h3>Scheme eligibility</h3>${schemeHTML()}</div><div class="card"><h3>Local market updates</h3><div class="alert-card">${newsHTML()}</div></div></div>
+ <div class="card"><h3>30-day action plan</h3><table>${PLAN_C[S.prob].map((x,i)=>`<tr><th style="width:190px">${wk[i]}</th><td>${x}</td></tr>`).join("")}</table></div>
+ <div class="card"><h3>Transparency</h3><p class="sm2 mut">Financial values use starter estimates plus your entered rent, staff, and sales; replace starter values with actual figures. Nearby mapped businesses are from OpenStreetMap and may be incomplete. Break-even = (rent + staff + other) ÷ estimated margin. This is guidance, not a guarantee.</p></div>`;
+ mk("k1",{type:"bar",data:{labels:["Break-even","Your sales","Target (+30%)"],datasets:[{data:[Math.round(be),sales,Math.round(be*1.3)],backgroundColor:["#ef5b6b","#6c8cff","#2fbf8a"]}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+ mk("k2",{type:"doughnut",data:{labels:["Stock/COGS","Rent","Staff","Other"],datasets:[{data:[Math.round(sales*(1-n.margin)),S.rent,S.staff,Math.round(n.other*sz)],backgroundColor:["#8b5cf6","#ef5b6b","#f2b441","#6c8cff"],borderWidth:0}]},options:{maintainAspectRatio:false}});
+ loadCompetitionMap(S.niche,S.city,S.area);updScheme();}
+
+ document.getElementById("langEN").classList.add("on");
+ render();
+</script>
+</body>
+</html>

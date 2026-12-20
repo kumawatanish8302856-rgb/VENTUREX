@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+snowflake-connector-python
+httpx
+pydantic
