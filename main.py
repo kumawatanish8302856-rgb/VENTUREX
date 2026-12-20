@@ -3,6 +3,7 @@ Env: SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, GEMINI_API_KEY (opti
 Financial inputs may be illustrative estimates; AI only explains the supplied numbers.
 """
 import os, json, httpx
+from datetime import datetime
 from decimal import Decimal
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +23,7 @@ class Req(BaseModel):
     niche: str
     budget: float
     lang: str = "en"
+    area: str = ""
 
 def sf_query(sql, params):
     import snowflake.connector
@@ -36,15 +38,28 @@ def sf_query(sql, params):
     finally:
         con.close()
 
-def scenario(m, c, s):
-    out, cum, pay = [], -m["budget"], None
+def scenario(m, dyn, s):
+    days = dyn["days"] if dyn else DAYS
+    ramp_arr = dyn["ramp"] if dyn else RAMP
+    seas = dyn["seasonality"] if dyn else [1.0] * 12
+    agg_drag = (dyn["agg_drag"] / 100.0) if dyn else 0.0
+    eff_margin = max(0.01, m["margin"] / 100.0 + s["m"] - agg_drag)
+    fixed = m["rent"] * s["r"] + m["staff"] + m["other"]
+    start_mo = datetime.now().month - 1
+    cum, pay = -m["budget"], None
+    steady_nets = []
     for mo in range(1, 61):
-        ramp = RAMP[mo-1] if mo <= 3 else 1
-        rev = m["cust"] * s["c"] * ramp * m["ticket"] * s["t"] * DAYS
-        net = rev * (m["margin"]/100 + s["m"]) - (m["rent"] * s["r"] + m["staff"] + m["other"])
+        ramp = ramp_arr[mo - 1] if mo <= 3 else 1.0
+        sf = seas[(start_mo + mo - 1) % 12]
+        rev = m["cust"] * s["c"] * ramp * sf * m["ticket"] * s["t"] * days
+        net = rev * eff_margin - fixed
         cum += net
-        if pay is None and cum >= 0: pay = mo
-    return {"monthly_net": round(net), "payback_months": pay}
+        if mo > 12 and mo <= 24:
+            steady_nets.append(net)
+        if pay is None and cum >= 0:
+            pay = mo
+    avg_net = sum(steady_nets) / len(steady_nets) if steady_nets else net
+    return {"monthly_net": round(avg_net), "payback_months": pay}
 
 def explain(summary: dict, lang: str = "en") -> str:
     language_instruction = "Explain in clear Hindi." if lang == "hi" else "Explain in clear English."
@@ -79,18 +94,59 @@ def health():
 
 @app.post("/analyze")
 def analyze(q: Req):
-    rows = sf_query("""SELECT m.AVG_CUSTOMERS_PER_DAY cust, m.AVG_TICKET ticket, m.AVG_MARGIN_PCT margin,
-                              m.AVG_RENT rent, c.AVG_STAFF_COST staff, c.OTHER_MONTHLY other, c.SETUP_COST setup,
-                              m.SOURCE, m.UPDATED_ON
-                       FROM MARKET_DATA m JOIN COST_DATA c ON m.NICHE=c.NICHE
-                       WHERE m.NICHE=%s AND m.CITY=%s""", (q.niche, q.city))
+    area = (q.area or "").strip()
+    rows = []
+    is_locality = False
+    if area:
+        rows = sf_query("""SELECT l.AVG_CUSTOMERS_PER_DAY cust, l.AVG_TICKET ticket, l.AVG_MARGIN_PCT margin,
+                                  l.AVG_RENT rent, l.AVG_STAFF_COST staff, l.OTHER_MONTHLY other, l.SETUP_COST setup,
+                                  COALESCE(cd.LICENCE_COST, 0) licence_cost,
+                                  l.DEMAND_TREND trend, l.INSIGHT insight, l.SOURCE, l.UPDATED_ON,
+                                  c.COMPETITOR_COUNT comp_count, c.SOURCE comp_source
+                           FROM LOCALITY_DATA l
+                           LEFT JOIN COST_DATA cd ON l.NICHE=cd.NICHE
+                           LEFT JOIN COMPETITORS c
+                             ON LOWER(l.AREA)=LOWER(c.AREA) AND LOWER(l.CITY)=LOWER(c.CITY) AND l.NICHE=c.NICHE
+                           WHERE LOWER(l.AREA)=LOWER(%s) AND LOWER(l.CITY)=LOWER(%s) AND l.NICHE=%s""",
+                        (area, q.city, q.niche))
+        is_locality = bool(rows)
+    if not rows:
+        rows = sf_query("""SELECT m.AVG_CUSTOMERS_PER_DAY cust, m.AVG_TICKET ticket, m.AVG_MARGIN_PCT margin,
+                                  m.AVG_RENT rent, c.AVG_STAFF_COST staff, c.OTHER_MONTHLY other, c.SETUP_COST setup,
+                                  c.LICENCE_COST licence_cost,
+                                  m.DEMAND_TREND trend, m.SOURCE, m.UPDATED_ON
+                           FROM MARKET_DATA m JOIN COST_DATA c ON m.NICHE=c.NICHE
+                           WHERE m.NICHE=%s AND m.CITY=%s""", (q.niche, q.city))
     if not rows:
         return {"error": "Insufficient data: this city and niche combination is unavailable.", "confidence": 0}
     r = {k.lower(): (float(v) if isinstance(v, Decimal) else v) for k, v in rows[0].items()}
+    insight = r.pop("insight", "")
+    comp_count = r.pop("comp_count", None)
+    comp_source = r.pop("comp_source", None)
+    dyn_rows = sf_query("""SELECT DAYS_PER_MONTH days, RAMP_M1, RAMP_M2, RAMP_M3, AGGREGATOR_DRAG_PCT agg_drag, SEASONALITY, SOURCE
+                           FROM NICHE_DYNAMICS WHERE NICHE=%s""", (q.niche,))
+    dyn = None
+    if dyn_rows:
+        dr = {k.lower(): (float(v) if isinstance(v, Decimal) else v) for k, v in dyn_rows[0].items()}
+        seas = json.loads(dr["seasonality"]) if isinstance(dr["seasonality"], str) else dr["seasonality"]
+        dyn = {
+            "days": int(dr["days"]),
+            "ramp": [float(dr["ramp_m1"]), float(dr["ramp_m2"]), float(dr["ramp_m3"])],
+            "agg_drag": float(dr["agg_drag"]),
+            "seasonality": [float(x) for x in seas],
+            "source": dr["source"],
+        }
     m = {**r, "budget": q.budget}
-    result = {name: scenario(m, None, s) for name, s in SCN.items()}
-    resp = {"inputs": m, "scenarios": result, "confidence": 70,
-            "sources": [{"source": r["source"], "updated": str(r["updated_on"])}],
+    result = {name: scenario(m, dyn, s) for name, s in SCN.items()}
+    src_entry = {"source": r["source"], "updated": str(r["updated_on"])}
+    if is_locality:
+        src_entry["locality"] = area
+    resp = {"inputs": m, "scenarios": result, "confidence": 82 if is_locality else 70,
+            "sources": [src_entry],
+            "dynamics": dyn,
+            "locality_insight": insight,
+            "competitor_estimate": int(comp_count) if comp_count is not None else None,
+            "competitor_source": comp_source,
             "explanation": explain(result, q.lang)}
     sf_query("INSERT INTO SAVED_REPORTS (QUERY, RESULT) SELECT PARSE_JSON(%s), PARSE_JSON(%s)",
              (q.model_dump_json(), json.dumps(resp, default=str)))
