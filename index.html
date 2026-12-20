@@ -479,6 +479,16 @@ const LOCALITY_PRESETS={
   cloud:{cust:55,ticket:310,margin:60,rent:14000,staff:38000,other:20000,setup:450000},
   stationery:{cust:75,ticket:75,margin:35,rent:16000,staff:13000,other:7000,setup:350000},
   clothing:{cust:26,ticket:1150,margin:40,rent:45000,staff:28000,other:11000,setup:950000}
+ },
+ "vaishali nagar":{
+  cafe:{cust:110,ticket:220,margin:64,rent:52000,staff:40000,other:17000,setup:1050000},
+  kirana:{cust:135,ticket:320,margin:15,rent:32000,staff:18000,other:11000,setup:800000},
+  salon:{cust:24,ticket:820,margin:68,rent:52000,staff:50000,other:16000,setup:900000},
+  medical:{cust:100,ticket:440,margin:20,rent:40000,staff:30000,other:10000,setup:850000},
+  mobile:{cust:34,ticket:920,margin:24,rent:35000,staff:20000,other:8000,setup:680000},
+  cloud:{cust:65,ticket:390,margin:60,rent:18000,staff:40000,other:22000,setup:550000},
+  stationery:{cust:72,ticket:100,margin:36,rent:22000,staff:14000,other:8000,setup:380000},
+  clothing:{cust:28,ticket:1750,margin:42,rent:65000,staff:35000,other:14000,setup:1250000}
  }
 };
 const localityKey=()=>S.city==="Jaipur"?LOCALITY_PRESETS[(S.area||"").trim().toLowerCase()]||null:null;
@@ -738,6 +748,14 @@ function getNews(){
    ["Heavy Blinkit/Zepto dark-store coverage in Mansarovar pressures kirana margins; fresh dairy/produce & monthly credit retain buyers.","high"],
    ["VT Road, Patrakar Colony & City Park evening youth crowd boosts cafes, salons & cloud kitchens (especially weekends).","medium"],
    ["Proximity to New Sanganer Rd electronics market drives fierce handset price comparison; mobile repair holds higher margin.","medium"]
+  ];
+ }
+ if(S.city==="Jaipur"&&area==="vaishali nagar"){
+  return [
+   ["Amrapali Marg & Queens Rd frontage runs ₹50K–₹95K+/mo vs ₹12K–₹30K in Chitrakoot/Gandhi Path lanes; parking & interiors matter.","high"],
+   ["Extremely high Blinkit/Instamart/Zepto density pushes local kiranas toward organic, gourmet & fresh dairy differentiation.","high"],
+   ["West Jaipur highest Swiggy/Zomato AOV supports Chitrakoot/Girnar basement cloud kitchens (~65% rent saving vs main road).","medium"],
+   ["National salon chains & curated boutiques dominate Amrapali Marg; strong Instagram & Google Maps reviews drive repeat walk-ins.","medium"]
   ];
  }
  const base={

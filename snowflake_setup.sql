@@ -94,7 +94,15 @@ INSERT INTO LOCALITY_DATA VALUES
  ('Mansarovar','Jaipur','mobile',34,680,24,26000,18000,7000,550000,'stable','Proximity to New Sanganer Rd electronics market drives price comparison on phones; repair & accessories hold margin.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
  ('Mansarovar','Jaipur','cloud',55,310,60,14000,38000,20000,450000,'growing','2nd-floor/basement units in Sec 8 or Extension cut rent ~60% while reaching Mansarovar & Gopalpura hostels.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
  ('Mansarovar','Jaipur','stationery',75,75,35,16000,13000,7000,350000,'seasonal','Thadi Market PGs, schools & coaching test-series drive spiral binding, printouts & Apr/Jul peaks.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Mansarovar','Jaipur','clothing',26,1150,40,45000,28000,11000,950000,'seasonal','Madhyam Marg acts as South Jaipur family high street; shoppers expect boutique curation & festive/wedding stock.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21');
+ ('Mansarovar','Jaipur','clothing',26,1150,40,45000,28000,11000,950000,'seasonal','Madhyam Marg acts as South Jaipur family high street; shoppers expect boutique curation & festive/wedding stock.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','cafe',110,220,64,52000,40000,17000,1050000,'growing','Amrapali Marg & Queens Rd sustain specialty cafes; customers expect aesthetic seating and parking.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','kirana',135,320,15,32000,18000,11000,800000,'stable','Extremely high Blinkit/Instamart/Zepto penetration pushes kiranas toward organic, gourmet & fresh dairy SKUs.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','salon',24,820,68,52000,50000,16000,900000,'growing','Affluent catchment supports ₹800+ grooming tickets & bridal packages; strong national-chain competition.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','medical',100,440,20,40000,30000,10000,850000,'stable','Multi-specialty clinic belts near Nursery Circle & Chitrakoot drive chronic, derma & pediatric refills.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','mobile',34,920,24,35000,20000,8000,680000,'stable','Higher flagship smartphone share boosts margins on branded MagSafe accessories & same-day repairs.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','cloud',65,390,60,18000,40000,22000,550000,'growing','Basement/rear units in Chitrakoot/Girnar cut rent ~65% while tapping West Jaipur highest Swiggy/Zomato AOV.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','stationery',72,100,36,22000,14000,8000,380000,'seasonal','Proximity to major CBSE/IB schools lifts higher-margin art/craft kits & color printouts in Apr & Jun-Jul.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Vaishali Nagar','Jaipur','clothing',28,1750,42,65000,35000,14000,1250000,'seasonal','Amrapali Marg & Queens Rd form West Jaipur premier boutique hub; curated ethnic/Indo-western wear wins.','Perplexity research (Housing.com/MagicBricks rent + Tier-2 benchmarks)','2026-12-21');
 
 INSERT INTO COMPETITORS VALUES
  ('Sanganer','Jaipur','cafe',25,'Perplexity market estimate (2 km Sanganer radius; verify with OSM)'),
@@ -112,7 +120,15 @@ INSERT INTO COMPETITORS VALUES
  ('Mansarovar','Jaipur','mobile',42,'Perplexity market estimate (2 km Mansarovar radius; verify with OSM)'),
  ('Mansarovar','Jaipur','cloud',24,'Perplexity market estimate (2 km Mansarovar radius; verify with OSM)'),
  ('Mansarovar','Jaipur','stationery',25,'Perplexity market estimate (2 km Mansarovar radius; verify with OSM)'),
- ('Mansarovar','Jaipur','clothing',60,'Perplexity market estimate (2 km Mansarovar radius; verify with OSM)');
+ ('Mansarovar','Jaipur','clothing',60,'Perplexity market estimate (2 km Mansarovar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','cafe',60,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','kirana',70,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','salon',65,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','medical',55,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','mobile',42,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','cloud',48,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','stationery',22,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)'),
+ ('Vaishali Nagar','Jaipur','clothing',85,'Perplexity market estimate (2 km Vaishali Nagar radius; verify with OSM)');
 
 CREATE OR REPLACE TABLE NICHE_DYNAMICS (
   NICHE STRING, DAYS_PER_MONTH NUMBER,
