@@ -59,14 +59,14 @@ CROSS JOIN (
   ) AS t(CITY,RENT_FACTOR,DEMAND)
 ) c;
 INSERT INTO COST_DATA VALUES
- ('cafe',450000,5500,55000,20000),
- ('kirana',400000,2500,18000,8000),
- ('salon',600000,3000,45000,12000),
- ('medical',700000,5500,25000,10000),
- ('mobile',600000,1500,20000,8000),
- ('cloud',350000,4000,40000,25000),
- ('stationery',300000,1500,15000,6000),
- ('clothing',900000,2500,30000,10000);
+ ('cafe',654000,5500,55000,20000),
+ ('kirana',555000,2500,18000,8000),
+ ('salon',522000,3000,45000,12000),
+ ('medical',690000,5500,25000,10000),
+ ('mobile',485000,1500,20000,8000),
+ ('cloud',360000,4000,40000,25000),
+ ('stationery',280000,1500,15000,6000),
+ ('clothing',736000,2500,30000,10000);
 
 CREATE OR REPLACE TABLE LOCALITY_DATA (
   AREA STRING, CITY STRING, NICHE STRING,
@@ -79,14 +79,14 @@ CREATE OR REPLACE TABLE LOCALITY_DATA (
 -- Monthly rent anchored to late-2026 Housing.com, 99acres & MagicBricks Sanganer/Pratap Nagar/Tonk Road listings;
 -- operational metrics are Tier-2 Jaipur benchmarks calibrated for Sanganer.
 INSERT INTO LOCALITY_DATA VALUES
- ('Sanganer','Jaipur','cafe',75,130,60,22000,26000,12000,550000,'growing','Tonk Road, Airport Road & Pratap Nagar coaching/college crowd drives evening footfall; main-road rent is 2-3x interior lanes.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Sanganer','Jaipur','kirana',120,220,14,20000,15000,9000,600000,'stable','Dense residential colonies (Maruti Nagar, Kusal Nagar, Indira Gandhi Nagar); quick-commerce apps pressure margins—fresh items & credit help retention.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Sanganer','Jaipur','salon',18,425,65,22000,35000,12000,500000,'growing','Rising South Jaipur residential density with steady wedding & festive spend; main bazaar lanes have limited parking.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Sanganer','Jaipur','medical',80,300,20,20000,25000,8000,650000,'stable','Steady chronic & seasonal demand anchored by local clinics and hospitals near Sanganer & Pratap Nagar.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Sanganer','Jaipur','mobile',30,550,25,18000,16000,6000,480000,'stable','Consistent accessory & repair demand from textile workers, students, and daily commuters; high competition in main bazaar.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Sanganer','Jaipur','cloud',45,280,60,14000,35000,20000,420000,'growing','Basement/back-lane units (INR 12k-18k) cut occupancy cost while Swiggy/Zomato covers Pratap Nagar, Sitapura & Airport Road.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','cafe',75,130,60,22000,26000,12000,654000,'growing','Tonk Road, Airport Road & Pratap Nagar coaching/college crowd drives evening footfall; main-road rent is 2-3x interior lanes.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','kirana',120,220,14,20000,15000,9000,555000,'stable','Dense residential colonies (Maruti Nagar, Kusal Nagar, Indira Gandhi Nagar); quick-commerce apps pressure margins—fresh items & credit help retention.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','salon',18,425,65,22000,35000,12000,522000,'growing','Rising South Jaipur residential density with steady wedding & festive spend; main bazaar lanes have limited parking.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','medical',80,300,20,20000,25000,8000,690000,'stable','Steady chronic & seasonal demand anchored by local clinics and hospitals near Sanganer & Pratap Nagar.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','mobile',30,550,25,18000,16000,6000,485000,'stable','Consistent accessory & repair demand from textile workers, students, and daily commuters; high competition in main bazaar.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','cloud',45,280,60,14000,35000,20000,360000,'growing','Basement/back-lane units (INR 12k-18k) cut occupancy cost while Swiggy/Zomato covers Pratap Nagar, Sitapura & Airport Road.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
  ('Sanganer','Jaipur','stationery',65,70,35,12000,12000,6000,280000,'seasonal','School & Pratap Nagar coaching hub exam/admission cycles drive peaks; xerox/print services lift margins.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
- ('Sanganer','Jaipur','clothing',22,950,40,28000,24000,10000,750000,'seasonal','Sanganer textile & block-print kurti hub pulls wholesale and festive/wedding shoppers; narrow lanes limit parking.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
+ ('Sanganer','Jaipur','clothing',22,950,40,28000,24000,10000,736000,'seasonal','Sanganer textile & block-print kurti hub pulls wholesale and festive/wedding shoppers; narrow lanes limit parking.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
  ('Mansarovar','Jaipur','cafe',90,160,62,36000,30000,14000,750000,'growing','Evening youth hangouts around VT Road, Shipra Path, Patrakar Colony & City Park outperform daytime traffic.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
  ('Mansarovar','Jaipur','kirana',145,250,14,24000,16000,10000,650000,'stable','Dense RHB/RSEB colonies and PG residents; heavy Blinkit/Zepto coverage makes fresh dairy/produce & credit key.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
  ('Mansarovar','Jaipur','salon',20,550,65,35000,42000,14000,650000,'growing','Madhyam Marg & Shipra Path high-income households support premium grooming tickets and bridal spend.','Perplexity research (Housing.com/99acres/MagicBricks rent + Tier-2 benchmarks)','2026-12-21'),
@@ -134,4 +134,20 @@ FROM (VALUES
  ('stationery',26,0.48,0.72,0.92,0.0,'[1.05,1.10,1.15,1.25,0.88,0.95,1.18,1.10,1.00,0.98,0.92,0.92]','Perplexity research (Pratap Nagar coaching/school exam & admission cycle)'),
  ('clothing',27,0.32,0.50,0.70,0.0,'[1.08,1.15,1.00,0.92,0.82,0.80,0.88,1.05,1.02,1.30,1.32,1.12]','Perplexity research (Jaipur wedding/Kharmas + Teej/Diwali apparel peaks)')
 ) AS t(NICHE,DAYS_PER_MONTH,RAMP_M1,RAMP_M2,RAMP_M3,AGGREGATOR_DRAG_PCT,SEASONALITY_JSON,SOURCE);
+
+CREATE OR REPLACE TABLE CAPEX_BREAKDOWN (
+  NICHE STRING, DEPOSIT NUMBER, INTERIORS NUMBER, EQUIPMENT NUMBER,
+  INVENTORY NUMBER, TOTAL_SETUP NUMBER, WORKING_CAP_2MO NUMBER, SOURCE STRING
+);
+
+-- Itemized Jaipur small-retail CAPEX (3-mo deposit + fit-out + equipment + opening stock + 2-mo working capital buffer)
+INSERT INTO CAPEX_BREAKDOWN VALUES
+ ('cafe',54000,300000,250000,50000,654000,102000,'Jaipur 2026 itemized retail CAPEX estimate (250 sq ft; deposit 3x rent)'),
+ ('kirana',45000,150000,60000,300000,555000,68000,'Jaipur 2026 itemized retail CAPEX estimate (300 sq ft; deposit 3x rent)'),
+ ('salon',42000,300000,120000,60000,522000,90000,'Jaipur 2026 itemized retail CAPEX estimate (250 sq ft; deposit 3x rent)'),
+ ('medical',60000,160000,70000,400000,690000,96000,'Jaipur 2026 itemized retail CAPEX estimate (200 sq ft; deposit 3x rent)'),
+ ('mobile',45000,100000,40000,300000,485000,62000,'Jaipur 2026 itemized retail CAPEX estimate (150 sq ft; deposit 3x rent)'),
+ ('cloud',30000,120000,150000,60000,360000,108000,'Jaipur 2026 itemized retail CAPEX estimate (200 sq ft; deposit 3x rent)'),
+ ('stationery',30000,80000,90000,80000,280000,48000,'Jaipur 2026 itemized retail CAPEX estimate (200 sq ft; deposit 3x rent)'),
+ ('clothing',66000,280000,40000,350000,736000,104000,'Jaipur 2026 itemized retail CAPEX estimate (350 sq ft; deposit 3x rent)');
 -- Other cities and localities fall back to MARKET_DATA + COST_DATA (or frontend demo data if offline).

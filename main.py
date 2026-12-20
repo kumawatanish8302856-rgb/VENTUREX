@@ -136,6 +136,12 @@ def analyze(q: Req):
             "seasonality": [float(x) for x in seas],
             "source": dr["source"],
         }
+    capex_rows = sf_query("""SELECT DEPOSIT, INTERIORS, EQUIPMENT, INVENTORY, TOTAL_SETUP, WORKING_CAP_2MO, SOURCE
+                             FROM CAPEX_BREAKDOWN WHERE NICHE=%s""", (q.niche,))
+    capex = None
+    if capex_rows:
+        cr = {k.lower(): (int(v) if isinstance(v, (Decimal, int, float)) else v) for k, v in capex_rows[0].items()}
+        capex = cr
     m = {**r, "budget": q.budget}
     result = {name: scenario(m, dyn, s) for name, s in SCN.items()}
     src_entry = {"source": r["source"], "updated": str(r["updated_on"])}
@@ -144,6 +150,7 @@ def analyze(q: Req):
     resp = {"inputs": m, "scenarios": result, "confidence": 82 if is_locality else 70,
             "sources": [src_entry],
             "dynamics": dyn,
+            "capex": capex,
             "locality_insight": insight,
             "competitor_estimate": int(comp_count) if comp_count is not None else None,
             "competitor_source": comp_source,

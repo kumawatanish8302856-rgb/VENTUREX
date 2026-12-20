@@ -448,16 +448,27 @@ const inr=n=>(n<0?"-":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
 const lakh=n=>"₹"+(n/100000).toFixed(1)+"L";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const JAIPUR_LIC_FEES={cafe:5500,kirana:2500,salon:3000,medical:5500,mobile:1500,cloud:4000,stationery:1500,clothing:2500};
+const CAPEX_BREAKDOWN={
+ cafe:{deposit:54000,interiors:300000,equipment:250000,inventory:50000,total_setup:654000,working_cap_2mo:102000,role:"Cafe barista/helper: ₹11K–₹18K/mo (Indeed Jaipur)"},
+ kirana:{deposit:45000,interiors:150000,equipment:60000,inventory:300000,total_setup:555000,working_cap_2mo:68000,role:"Retail helper: ₹10K–₹14K/mo"},
+ salon:{deposit:42000,interiors:300000,equipment:120000,inventory:60000,total_setup:522000,working_cap_2mo:90000,role:"Unisex stylist: ₹16K–₹30K/mo (base + comm.)"},
+ medical:{deposit:60000,interiors:160000,equipment:70000,inventory:400000,total_setup:690000,working_cap_2mo:96000,role:"Regd. pharmacist (D/B.Pharm): ₹16K–₹28K/mo"},
+ mobile:{deposit:45000,interiors:100000,equipment:40000,inventory:300000,total_setup:485000,working_cap_2mo:62000,role:"Repair technician: ₹11K–₹22K/mo (WorkIndia/Indeed)"},
+ cloud:{deposit:30000,interiors:120000,equipment:150000,inventory:60000,total_setup:360000,working_cap_2mo:108000,role:"Kitchen cook: ₹15K–₹24K/mo · helper ₹10K–₹13K"},
+ stationery:{deposit:30000,interiors:80000,equipment:90000,inventory:80000,total_setup:280000,working_cap_2mo:48000,role:"Shop/xerox helper: ₹10K–₹14K/mo"},
+ clothing:{deposit:66000,interiors:280000,equipment:40000,inventory:350000,total_setup:736000,working_cap_2mo:104000,role:"Sales helper: ₹10K–₹14K/mo"}
+};
+const capexFor=k=>{const fb=CAPEX_BREAKDOWN[k];return(k===S.niche&&S.capex)?{...fb,...S.capex}:fb};
 const LOCALITY_PRESETS={
  sanganer:{
-  cafe:{cust:75,ticket:130,margin:60,rent:22000,staff:26000,other:12000,setup:550000},
-  kirana:{cust:120,ticket:220,margin:14,rent:20000,staff:15000,other:9000,setup:600000},
-  salon:{cust:18,ticket:425,margin:65,rent:22000,staff:35000,other:12000,setup:500000},
-  medical:{cust:80,ticket:300,margin:20,rent:20000,staff:25000,other:8000,setup:650000},
-  mobile:{cust:30,ticket:550,margin:25,rent:18000,staff:16000,other:6000,setup:480000},
-  cloud:{cust:45,ticket:280,margin:60,rent:14000,staff:35000,other:20000,setup:420000},
+  cafe:{cust:75,ticket:130,margin:60,rent:22000,staff:26000,other:12000,setup:654000},
+  kirana:{cust:120,ticket:220,margin:14,rent:20000,staff:15000,other:9000,setup:555000},
+  salon:{cust:18,ticket:425,margin:65,rent:22000,staff:35000,other:12000,setup:522000},
+  medical:{cust:80,ticket:300,margin:20,rent:20000,staff:25000,other:8000,setup:690000},
+  mobile:{cust:30,ticket:550,margin:25,rent:18000,staff:16000,other:6000,setup:485000},
+  cloud:{cust:45,ticket:280,margin:60,rent:14000,staff:35000,other:20000,setup:360000},
   stationery:{cust:65,ticket:70,margin:35,rent:12000,staff:12000,other:6000,setup:280000},
-  clothing:{cust:22,ticket:950,margin:40,rent:28000,staff:24000,other:10000,setup:750000}
+  clothing:{cust:22,ticket:950,margin:40,rent:28000,staff:24000,other:10000,setup:736000}
  },
  mansarovar:{
   cafe:{cust:90,ticket:160,margin:62,rent:36000,staff:30000,other:14000,setup:750000},
@@ -511,7 +522,7 @@ async function loadLive(){
   if(cached){
    try{
     const c=JSON.parse(cached);
-    if(Date.now()-c.time<600000){if(c.data.inputs)applyMarketInputs(c.data.inputs);S.src=c.data.sources?.[0];S.expl=c.data.explanation||"";S.dyn=c.data.dynamics||null;S.insight=c.data.locality_insight||"";S.compEst=c.data.competitor_estimate??null;S.compSrc=c.data.competitor_source||"";S.liveKey=key;return}
+    if(Date.now()-c.time<600000){if(c.data.inputs)applyMarketInputs(c.data.inputs);S.src=c.data.sources?.[0];S.expl=c.data.explanation||"";S.dyn=c.data.dynamics||null;S.capex=c.data.capex||null;S.insight=c.data.locality_insight||"";S.compEst=c.data.competitor_estimate??null;S.compSrc=c.data.competitor_source||"";S.liveKey=key;return}
    }catch(e){}
   }
   if(S.liveKey===key)return; S.liveKey=key;
@@ -520,7 +531,7 @@ async function loadLive(){
     const r=await fetch(API_BASE+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({city:S.city,niche:S.niche,budget:S.budget,lang:S.lang,area}),signal:ctl.signal});
     const j=await r.json(); if(!j.inputs)return;
     const i=j.inputs; applyMarketInputs(i);
-    S.src=(j.sources&&j.sources[0])||{source:"Snowflake"}; S.expl=j.explanation||""; S.dyn=j.dynamics||null;
+    S.src=(j.sources&&j.sources[0])||{source:"Snowflake"}; S.expl=j.explanation||""; S.dyn=j.dynamics||null; S.capex=j.capex||null;
     S.insight=j.locality_insight||""; S.compEst=j.competitor_estimate??null; S.compSrc=j.competitor_source||"";
     localStorage.setItem("venturax_api_"+key,JSON.stringify({time:Date.now(),data:j}));
     if(S.mode==="A"&&S.step>=4)render();
@@ -553,7 +564,7 @@ function revealContent(root){
 }
 function mk(id,cfg){const el=document.getElementById(id);if(!el)return;if(charts[id])charts[id].destroy();charts[id]=new Chart(el,cfg)}
 if(window.Chart){Chart.defaults.color=themeColor("--muted");Chart.defaults.borderColor=themeColor("--border")}
-function clearLive(){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl="";S.dyn=null;S.insight="";S.compEst=null;S.compSrc=""}
+function clearLive(){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl="";S.dyn=null;S.capex=null;S.insight="";S.compEst=null;S.compSrc=""}
 function setS(k,v,rerender=true){S[k]=v;if(k==="niche"||k==="city"||k==="mode")clearLive();if(S.mode==="C"&&(k==="niche"||k==="mode"||k==="city")){const d=defaults(S.city,S.niche);S.rent=d.rent;S.staff=d.staff}if(rerender)render()}
 document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(e.target.type==="checkbox")S[k]=e.target.checked;else S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value;if(k==="city"){S.area=S.city==="Jaipur"?"Sanganer":"";S.actualRent=null;clearLive();render();return}if(k==="actualRent"||k==="niche"||k==="area"||k==="budget"){clearLive()}if(S.step===5&&(k==="cmp"))drawReport();if(k.startsWith("sc")||k==="category"||k==="rural")updScheme()});
 document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k||e.target.type==="range")return;S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value});
@@ -812,6 +823,7 @@ function reportA(){initP();const n=NICHES[S.niche],need=needed(S.niche,S.city);
   <div class="grid g2"><div class="card"><h3>Risks & mitigation</h3>${risks(S.niche)}</div><div class="card"><h3>Step-by-step plan</h3><ol><li><b>Week 1-2:</b> Area survey, competitor visits, final location</li><li><b>Week 2-4:</b> Licences: ${n.lic}</li><li><b>Week 4-8:</b> Setup (~${lakh(need)}): interiors, equipment, stock</li><li><b>Week 8-10:</b> Hiring, training, suppliers</li><li><b>Week 10-12:</b> Google Business Profile, Instagram, WhatsApp + soft launch</li></ol></div></div>
   ${S.insight||S.compEst!==null?`<div class="card"><h3 class="h-ic">${svg("modeB")} <span>Locality intelligence · ${htmlEscape(S.area||S.city)}</span></h3>${S.insight?`<p>${htmlEscape(S.insight)}</p>`:""}${S.compEst!==null?`<p class="sm2 mut">Estimated local competitors (2 km): <b>~${S.compEst}</b> (${htmlEscape(S.compSrc||"Snowflake COMPETITORS")})</p>`:""}</div>`:""}
   ${S.expl?`<div class="card"><h3 class="h-ic">${svg("spark")} <span>AI explanation</span></h3><p style="white-space:pre-wrap">${htmlEscape(S.expl)}</p><p class="sm2 mut">AI explains only the figures supplied above.</p></div>`:""}
+  ${S.city==="Jaipur"?(()=>{const cx=capexFor(S.niche);return`<div class="card"><h3>Itemized Jaipur CAPEX & Rajasthan wage floor</h3><div class="grid g2"><div><table><tr><th>Setup item</th><th>Est. amount</th></tr><tr><td>Security deposit (3x rent)</td><td>${inr(cx.deposit)}</td></tr><tr><td>Interiors & furniture</td><td>${inr(cx.interiors)}</td></tr><tr><td>Core equipment & POS</td><td>${inr(cx.equipment)}</td></tr><tr><td>Opening inventory</td><td>${inr(cx.inventory)}</td></tr><tr><td><b>Total setup CAPEX</b></td><td><b>${inr(cx.total_setup)}</b></td></tr><tr><td>2-mo working capital buffer</td><td>${inr(cx.working_cap_2mo)}</td></tr></table></div><div><table><tr><th>Rajasthan wage benchmark</th><th>Rate / note</th></tr><tr><td>Unskilled (Gazette floor)</td><td><b>₹285/day</b> (₹7,410/mo)</td></tr><tr><td>Semi-skilled (Gazette floor)</td><td><b>₹297/day</b> (₹7,722/mo)</td></tr><tr><td>Skilled (Gazette floor)</td><td><b>₹309/day</b> (₹8,034/mo)</td></tr><tr><td>Jaipur market hiring rate</td><td>${htmlEscape(cx.role)}</td></tr><tr><td>Overtime rule (Code on Wages)</td><td>Min <b>2×</b> ordinary wage rate</td></tr></table></div></div></div>`})():""}
   ${S.city==="Jaipur"?`<div class="card"><h3>Jaipur statutory fees & JVVNL tariff (FY 2026–27)</h3><div class="grid g2"><div><table><tr><th>Registration</th><th>Official fee / rule</th></tr><tr><td>Udyam & GST</td><td><b>₹0</b> (GST threshold: ₹40L goods / ₹20L services)</td></tr><tr><td>Shops & Est. (LDMS)</td><td><b>₹125–₹750/yr</b> (0–10 staff; 30-day process)</td></tr><tr><td>FSSAI (Food/Kirana)</td><td><b>₹100/yr</b> Basic (&le;₹12L) · <b>₹2,000/yr</b> State (&gt;₹12L)</td></tr><tr><td>Drug Licence (Medical)</td><td><b>₹3,000</b> Form 19 (Forms 20/21 via RajSSO)</td></tr><tr><td>JMC Trade/Health</td><td>Apply to JMC Health Officer (fee per area schedule)</td></tr></table></div><div><table><tr><th>JVVNL NDS (&le;5 kW)</th><th>RERC FY 2026–27 approved tariff</th></tr><tr><td>First 100 units/mo</td><td><b>₹7.00 / unit</b></td></tr><tr><td>Above 100 units/mo</td><td><b>₹8.50 / unit</b></td></tr><tr><td>Fixed charge</td><td><b>₹350</b> (&le;200u) · <b>₹450</b> (&le;500u) · <b>₹700</b> (&gt;500u)</td></tr><tr><td>300-unit example</td><td>~<b>₹2,850/mo</b> before duty & surcharges</td></tr><tr><td>Est. niche licence budget</td><td><b>~${inr(JAIPUR_LIC_FEES[S.niche]||3000)}</b> (incl. filings)</td></tr></table></div></div></div>`:""}
   <div class="card"><h3>Scheme eligibility checker</h3>${schemeHTML()}<p class="mut sm2">Demo eligibility only. Verify current limits and documents on the official scheme portal.</p></div>
   <div class="card"><h3>Local market updates</h3><div class="alert-card">${newsHTML()}</div></div>
@@ -878,11 +890,32 @@ const MAP_TAGS={
  clothing:'["shop"~"clothes|boutique"]'
 };
 const OSM_MAP_CACHE=new Map();
+const OVERPASS_ENDPOINTS=[
+ {name:"VK Maps Overpass",url:"https://maps.vk.com/osm/tools/overpass/api/interpreter"},
+ {name:"OpenStreetMap Overpass mirror",url:"https://maps.mail.ru/osm/tools/overpass/api/interpreter"}
+];
 async function fetchWithTimeout(url,options,timeoutMs){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{return await fetch(url,{...options,signal:controller.signal})}
  finally{clearTimeout(timer)}
+}
+async function fetchOverpass(query){
+ const failures=[];
+ for(const endpoint of OVERPASS_ENDPOINTS){
+  try{
+   const response=await fetchWithTimeout(endpoint.url,{method:"POST",headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(query)},15000);
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   if(!(response.headers.get("content-type")||"").includes("json"))throw new Error("non-JSON response");
+   const data=await response.json();
+   if(data.remark)throw new Error(data.remark);
+   if(!Array.isArray(data.elements))throw new Error("invalid response format");
+   return{data,source:endpoint.name};
+  }catch(error){
+   failures.push(endpoint.name+": "+(error.name==="AbortError"?"request timed out":error.message));
+  }
+ }
+ throw new Error(failures.join("; "));
 }
 async function loadCompetitionMap(niche,city,area){
  const mapEl=document.getElementById("competitionMap");
@@ -910,13 +943,14 @@ async function loadCompetitionMap(niche,city,area){
   }
   const query=[locality,city,"India"].filter(Boolean).join(", ");
   const cacheKey=[niche,query.toLowerCase()].join("|");
-  let center,elements,matchedLocation,dataTime,fromCache=false;
+  let center,elements,matchedLocation,dataTime,sourceName,fromCache=false;
   const cached=OSM_MAP_CACHE.get(cacheKey);
   if(cached&&Date.now()-cached.time<600000){
    center=cached.center;
    elements=cached.elements;
    matchedLocation=cached.location;
    dataTime=cached.time;
+   sourceName=cached.source;
    fromCache=true;
   }else{
    const geo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(query),{headers:{Accept:"application/json"}},12000);
@@ -932,15 +966,13 @@ async function loadCompetitionMap(niche,city,area){
    matchedLocation=places[0].display_name||query;
    if(!center.every(Number.isFinite))throw new Error("Location lookup returned invalid coordinates");
    const [lat,lon]=center;
-   const overpass='[out:json][timeout:20];(nwr'+MAP_TAGS[niche]+'(around:2000,'+lat+','+lon+'););out center 100;';
-   const response=await fetchWithTimeout("https://overpass-api.de/api/interpreter",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(overpass)},25000);
-   if(!response.ok)throw new Error("Business lookup returned HTTP "+response.status);
-   if(!(response.headers.get("content-type")||"").includes("json"))throw new Error("Business lookup returned non-JSON data");
-   const data=await response.json();
-   if(data.remark)throw new Error(data.remark);
+   const overpass='[out:json][timeout:15];(nwr'+MAP_TAGS[niche]+'(around:2000,'+lat+','+lon+'););out center 100;';
+   const result=await fetchOverpass(overpass);
+   const data=result.data;
+   sourceName=result.source;
    elements=(data.elements||[]).filter(el=>el.tags);
    dataTime=Date.now();
-   OSM_MAP_CACHE.set(cacheKey,{time:dataTime,center,elements,location:matchedLocation});
+   OSM_MAP_CACHE.set(cacheKey,{time:dataTime,center,elements,location:matchedLocation,source:sourceName});
   }
   map.setView(center,14);
   map.eachLayer(layer=>{if(layer instanceof L.Circle||layer instanceof L.Marker)map.removeLayer(layer)});
@@ -960,7 +992,7 @@ async function loadCompetitionMap(niche,city,area){
   const count=elements.length;
   const countLabel=count>=100?"100+":String(count);
   const checkedAt=new Date(dataTime).toLocaleTimeString();
-  setMapStatus(`${fromCache?"Cached":"Fetched"} ${countLabel} matching mapped places within 2 km of ${matchedLocation} at ${checkedAt}. Coverage is incomplete; this is not a full business census.`,false);
+  setMapStatus(`${fromCache?"Cached":sourceName==="VK Maps Overpass"?"Fetched":"Fetched via "+sourceName} ${countLabel} matching mapped places within 2 km of ${matchedLocation} at ${checkedAt}. Coverage is incomplete; this is not a full business census.`,false);
   if(countEl)countEl.textContent=countLabel;
  }catch(e){
   const reason=e.name==="AbortError"?"request timed out":e.message;
