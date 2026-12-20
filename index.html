@@ -510,7 +510,7 @@ function beCust(p,dyn=dynFor(S.niche)){
 
 /* ============ BACKEND LINK (optional; falls back to demo data) ============ */
 const localHost=["localhost","127.0.0.1"].includes(location.hostname);
-const API_BASE=(location.protocol==="file:"||(localHost&&location.port!=="8000"))?"http://127.0.0.1:8000":location.origin;
+const API_BASE=(location.protocol==="file:"||(localHost&&["5500","5173","3000"].includes(location.port)))?"http://127.0.0.1:8000":location.origin;
 function applyMarketInputs(inputs){
  S.p={cust:+inputs.cust,ticket:+inputs.ticket,margin:+inputs.margin,rent:S.actualRent===null?+inputs.rent:S.actualRent,staff:+inputs.staff,other:+inputs.other};
  S.base={...S.p};
@@ -890,6 +890,7 @@ const MAP_TAGS={
  clothing:'["shop"~"clothes|boutique"]'
 };
 const OSM_MAP_CACHE=new Map();
+const OSM_MAP_PENDING=new Map();
 const OVERPASS_ENDPOINTS=[
  {name:"VK Maps Overpass",url:"https://maps.vk.com/osm/tools/overpass/api/interpreter"},
  {name:"OpenStreetMap Overpass mirror",url:"https://maps.mail.ru/osm/tools/overpass/api/interpreter"}
@@ -953,26 +954,36 @@ async function loadCompetitionMap(niche,city,area){
    sourceName=cached.source;
    fromCache=true;
   }else{
-   const geo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(query),{headers:{Accept:"application/json"}},12000);
-   if(!geo.ok)throw new Error("Location lookup returned HTTP "+geo.status);
-   if(!(geo.headers.get("content-type")||"").includes("json"))throw new Error("Location lookup returned non-JSON data");
-   const places=await geo.json();
-   if(!places.length){
+   let request=OSM_MAP_PENDING.get(cacheKey);
+   if(!request){
+    request=(async()=>{
+     const geo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(query),{headers:{Accept:"application/json"}},12000);
+     if(!geo.ok)throw new Error("Location lookup returned HTTP "+geo.status);
+     if(!(geo.headers.get("content-type")||"").includes("json"))throw new Error("Location lookup returned non-JSON data");
+     const places=await geo.json();
+     if(!places.length)return null;
+     const resultCenter=[parseFloat(places[0].lat),parseFloat(places[0].lon)];
+     if(!resultCenter.every(Number.isFinite))throw new Error("Location lookup returned invalid coordinates");
+     const overpass='[out:json][timeout:15];(nwr'+MAP_TAGS[niche]+'(around:2000,'+resultCenter[0]+','+resultCenter[1]+'););out center 100;';
+     const result=await fetchOverpass(overpass);
+     return{center:resultCenter,elements:(result.data.elements||[]).filter(el=>el.tags),location:places[0].display_name||query,time:Date.now(),source:result.source};
+    })();
+    OSM_MAP_PENDING.set(cacheKey,request);
+   }
+   let result;
+   try{result=await request}
+   finally{if(OSM_MAP_PENDING.get(cacheKey)===request)OSM_MAP_PENDING.delete(cacheKey)}
+   if(!result){
     setMapStatus(`Could not locate "${locality}, ${city}". Check the area name or PIN code.`,false);
     if(countEl)countEl.textContent="—";
     return;
    }
-   center=[parseFloat(places[0].lat),parseFloat(places[0].lon)];
-   matchedLocation=places[0].display_name||query;
-   if(!center.every(Number.isFinite))throw new Error("Location lookup returned invalid coordinates");
-   const [lat,lon]=center;
-   const overpass='[out:json][timeout:15];(nwr'+MAP_TAGS[niche]+'(around:2000,'+lat+','+lon+'););out center 100;';
-   const result=await fetchOverpass(overpass);
-   const data=result.data;
+   center=result.center;
+   elements=result.elements;
+   matchedLocation=result.location;
+   dataTime=result.time;
    sourceName=result.source;
-   elements=(data.elements||[]).filter(el=>el.tags);
-   dataTime=Date.now();
-   OSM_MAP_CACHE.set(cacheKey,{time:dataTime,center,elements,location:matchedLocation,source:sourceName});
+   OSM_MAP_CACHE.set(cacheKey,result);
   }
   map.setView(center,14);
   map.eachLayer(layer=>{if(layer instanceof L.Circle||layer instanceof L.Marker)map.removeLayer(layer)});
