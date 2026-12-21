@@ -286,6 +286,11 @@ li{padding-left:2px}
 .footer-note{color:var(--blue-100)}
 .pdf-loading{position:fixed;right:20px;bottom:20px;z-index:9999;padding:12px 16px;border:1px solid var(--blue-100);border-radius:var(--radius-sm);background:var(--surface);color:var(--blue-800);box-shadow:var(--shadow-hover)}
 .pdf-report{padding:18px;background:var(--surface);color:var(--text)}
+.wx-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:12px 0}
+.wx-day{padding:8px 6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-soft);text-align:center;font-size:12px}
+.wx-day b{display:block;color:var(--blue-800);font-size:12px}
+.wx-day small{display:block;color:var(--muted);font-size:11px}
+@media(max-width:720px){.wx-days{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .voice-fab{position:fixed;right:22px;bottom:22px;z-index:30;width:54px;height:54px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--blue-600);color:var(--white);box-shadow:0 8px 22px var(--shadow-blue)}
 .voice-fab:hover{background:var(--blue-800);transform:translateY(-2px)}
 .voice-fab svg{width:22px;height:22px}
@@ -376,7 +381,6 @@ li{padding-left:2px}
 <footer class="app-footer">
  <span class="footer-brand">VENTURAX AI</span>
  <span class="footer-note">Business planning guidance. Verify estimates with local research.</span>
- <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
 </footer>
 <button id="voiceFab" class="voice-fab noprint" type="button" title="Voice input" aria-label="Voice input" onclick="startVoice()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/><path d="M8 22h8"/></svg></button>
 
@@ -568,7 +572,7 @@ async function loadLive(){
 }
 
 /* ============ STATE ============ */
-const S={step:1,mode:null,city:"Jaipur",budget:500000,niche:"cafe",risk:"balanced",prio:"payback",area:"Sanganer",actualRent:null,size:1,rent:20000,staff:18000,sales:500000,price:"same",prob:"sales",p:null,base:null,cmp:"",lang:"en",category:"general",scWoman:false,scSt:false,rural:false};
+const S={step:1,mode:null,city:"Jaipur",budget:500000,niche:"cafe",risk:"balanced",prio:"payback",area:"Sanganer",actualRent:null,size:1,rent:20000,staff:18000,sales:500000,price:"same",prob:"sales",p:null,base:null,cmp:"",lang:"en",category:"general",scWoman:false,scSt:false,rural:false,pinInfo:null,loanScheme:"pmegp",loanAmt:null,loanRate:10.5,loanYears:5};
 const TITLES={en:["Mode","Location","Business","Assumptions","Dashboard"],hi:["मोड","स्थान","व्यवसाय","अनुमान","डैशबॉर्ड"]};
 const I18N={
  en:{choose:"What would you like to do?",lead:"Choose a mode to complete the 5-step dashboard.",city:"City",budget:"Budget (₹)",back:"← Back",next:"Next →",dashboard:"Show dashboard →",storeSize:"Store size",small:"Small",medium:"Medium",large:"Large",area:"Area / locality / PIN",monthlyRent:"Monthly rent (₹)",staffCost:"Monthly staff cost (₹)",sales:"Monthly sales (₹, optional)",problem:"Main problem",lowSales:"Low sales",competition:"Too much competition",customers:"Not getting new customers",waste:"Stock is going to waste",prices:"Your prices vs local competitors (self-reported)",lower:"Lower",similar:"Similar",higher:"Higher",problemPricing:"Problem and pricing",problemLead:"These inputs shape the 30-day action plan.",disclaimer:"This is guidance, not a guarantee.",newAnalysis:"New analysis"},
@@ -593,10 +597,10 @@ function revealContent(root){
 }
 function mk(id,cfg){const el=document.getElementById(id);if(!el)return;if(charts[id])charts[id].destroy();charts[id]=new Chart(el,cfg)}
 if(window.Chart){Chart.defaults.color=themeColor("--muted");Chart.defaults.borderColor=themeColor("--border")}
-function clearLive(){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl="";S.dyn=null;S.capex=null;S.insight="";S.compEst=null;S.compSrc=""}
+function clearLive(){S.p=null;S.base=null;S.liveKey=null;S.src=null;S.expl="";S.dyn=null;S.capex=null;S.insight="";S.compEst=null;S.compSrc="";S.loanAmt=null}
 function setS(k,v,rerender=true){S[k]=v;if(k==="niche"||k==="city"||k==="mode")clearLive();if(S.mode==="C"&&(k==="niche"||k==="mode"||k==="city")){const d=defaults(S.city,S.niche);S.rent=d.rent;S.staff=d.staff}if(rerender)render()}
-document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(e.target.type==="checkbox")S[k]=e.target.checked;else S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value;if(k==="city"){S.area=S.city==="Jaipur"?"Sanganer":"";S.actualRent=null;clearLive();render();return}if(k==="actualRent"||k==="niche"||k==="area"||k==="budget"){clearLive()}if(S.step===5&&(k==="cmp"))drawReport();if(k.startsWith("sc")||k==="category"||k==="rural")updScheme()});
-document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k||e.target.type==="range")return;S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value});
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(e.target.type==="checkbox")S[k]=e.target.checked;else S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value;if(k==="city"){S.area=S.city==="Jaipur"?"Sanganer":"";S.actualRent=null;S.pinInfo=null;clearLive();render();return}if(k==="actualRent"||k==="niche"||k==="area"||k==="budget"){clearLive()}if(S.step===5&&(k==="cmp"))drawReport();if(k.startsWith("sc")||k==="category"||k==="rural")updScheme()});
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k||e.target.type==="range")return;S[k]=e.target.dataset.t==="n"?(e.target.value===""?null:+e.target.value):e.target.value;if(k==="area"){const pin=String(S[k]||"").trim();if(/^\d{6}$/.test(pin))lookupPin(pin);else if(S.pinInfo&&!pin.includes(S.pinInfo.pincode)){S.pinInfo=null;renderPinStatus()}}});
 
 /* ============ SHELL / NAV ============ */
 function steps(){document.getElementById("steps").innerHTML=`<ol class="step-list">${TITLES[S.lang].map((t,i)=>{const n=i+1,c=n===S.step?"on":n<S.step?"done":"";return`<li><button type="button" class="st ${c}" ${n>S.step?"disabled":""} ${n===S.step?'aria-current="step"':""} onclick="go(${n})"><i>${n<S.step?svg("check"):n}</i><span>${t}</span></button></li>`}).join("")}</ol>`}
@@ -610,9 +614,61 @@ const htmlEscape=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&l
 function areaField(){
  const listId=S.city==="Jaipur"?"jaipurLocalitySuggestions":"";
  const suggestions=listId?`<datalist id="${listId}">${JAIPUR_LOCALITIES.map(area=>`<option value="${area}">`).join("")}</datalist>`:"";
- const placeholder=S.city==="Jaipur"?"e.g., Sanganer or Mansarovar":"Enter an area or PIN code";
- const helper=listId?"Suggestions are examples; other Jaipur localities can be typed.":"Enter the area or PIN code to search.";
- return`<div><label>${I18N[S.lang].area}</label><input type="text" data-k="area" ${listId?`list="${listId}"`:""} value="${htmlEscape(S.area)}" placeholder="${placeholder}" autocomplete="off"><small class="mut">${helper}</small>${suggestions}</div>`;
+ const placeholder=S.city==="Jaipur"?"e.g., Sanganer or 302029":"Enter an area or 6-digit PIN code";
+ const helper=listId?"Type a locality or any 6-digit Indian PIN code for auto-detection.":"Enter any locality or 6-digit Indian PIN code.";
+ return`<div><label>${I18N[S.lang].area}</label><input type="text" data-k="area" ${listId?`list="${listId}"`:""} value="${htmlEscape(S.area)}" placeholder="${placeholder}" autocomplete="off"><small class="mut">${helper}</small><div id="pinStatus">${pinStatusHTML()}</div>${suggestions}</div>`;
+}
+const PIN_CACHE=new Map();
+function pinStatusHTML(){
+ const p=S.pinInfo;if(!p)return"";
+ if(p.error)return`<div class="sm2 warn" style="margin-top:6px">${htmlEscape(p.error)}</div>`;
+ const hi=S.lang==="hi",tag=p.is_rural?(hi?"ग्रामीण (Rural)":"Rural branch"):(hi?"शहरी (Urban)":"Urban/Sub-PO");
+ const chips=(p.areas||[]).slice(0,4).map(a=>`<button type="button" class="sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="pickPinArea('${htmlEscape(a)}')">${htmlEscape(a)}</button>`).join(" ");
+ return`<div class="scn" style="margin-top:8px;padding:10px"><div class="sm2"><b>PIN ${htmlEscape(p.pincode)}:</b> ${htmlEscape(p.district)}, ${htmlEscape(p.state)} · <span class="pill ${p.is_rural?"md":"lo"}">${tag}</span>${p.matched_city?"":` · <span class="mut">City baseline: ${htmlEscape(S.city)}</span>`}</div>${chips?`<div class="row" style="margin-top:6px;gap:6px"><span class="sm2 mut">${hi?"क्षेत्र चुनें:":"Areas:"}</span>${chips}</div>`:""}</div>`;
+}
+function renderPinStatus(){const el=document.getElementById("pinStatus");if(el)el.innerHTML=pinStatusHTML()}
+function pickPinArea(name){S.area=name;clearLive();render()}
+async function lookupPin(pin){
+ if(PIN_CACHE.has(pin)){applyPinInfo(PIN_CACHE.get(pin));return}
+ const el=document.getElementById("pinStatus");
+ if(el)el.innerHTML=`<div class="sm2 mut" style="margin-top:6px">Checking India Post PIN ${htmlEscape(pin)}...</div>`;
+ let info=null;
+ try{
+  const r=await fetchWithTimeout(`${API_BASE}/pincode/${pin}`,{},5000);
+  const j=await r.json();
+  if(j&&(j.district||j.error))info=j;
+ }catch(e){}
+ if(!info){
+  try{
+   const r=await fetchWithTimeout(`https://api.postalpincode.in/pincode/${pin}`,{},8000);
+   const arr=await r.json(),entry=Array.isArray(arr)?arr[0]:null;
+   if(entry&&entry.Status==="Success"&&entry.PostOffice?.length){
+    const offs=entry.PostOffice,f=offs[0],div=f.Division||"";
+    const br=offs.filter(o=>(o.BranchType||"").toLowerCase().startsWith("branch")).length;
+    const isRural=br>offs.length/2&&!div.toLowerCase().includes("city");
+    const dLow=(f.District||"").toLowerCase(),sLow=(f.State||"").toLowerCase();
+    const matched=dLow.includes("delhi")||sLow.includes("delhi")?"Delhi":dLow.includes("mumbai")?"Mumbai":(dLow.includes("bengaluru")||dLow.includes("bangalore"))?"Bengaluru":(Object.keys(CITIES).find(c=>dLow.includes(c.toLowerCase()))||null);
+    info={source:"India Post PIN API",pincode:pin,district:f.District||"",state:f.State||"",division:div,block:f.Block||"",areas:[...new Set(offs.map(o=>o.Name).filter(Boolean))].slice(0,6),matched_city:matched,is_rural:isRural};
+   }else{
+    info={error:`PIN ${pin} not found in India Post directory.`};
+   }
+  }catch(e){info={error:"India Post lookup unavailable."}}
+ }
+ PIN_CACHE.set(pin,info);
+ applyPinInfo(info);
+}
+function applyPinInfo(info){
+ S.pinInfo=info;
+ if(info&&!info.error){
+  S.rural=!!info.is_rural;
+  if(info.matched_city&&CITIES[info.matched_city]&&S.city!==info.matched_city){
+   S.city=info.matched_city;
+   const sel=document.querySelector('select[data-k="city"]');
+   if(sel)sel.value=S.city;
+  }
+  clearLive();
+ }
+ renderPinStatus();
 }
 
 function render(){
@@ -749,6 +805,47 @@ function updScheme(){
  const rows=eligibleSchemes();
  el.innerHTML=rows.length?`<table><tr><th>Scheme</th><th>Type</th><th>Eligibility & benefit</th><th>Portal</th></tr>`+rows.map(x=>`<tr><td><b>${htmlEscape(x.name)}</b></td><td><span class="pill lo">${htmlEscape(x.tag)}</span></td><td>${htmlEscape(x.why)}</td><td><a href="${x.url}" target="_blank" rel="noopener noreferrer" style="color:var(--blue-600)">Official ↗</a></td></tr>`).join("")+`</table>`:`<p class="mut">No exact match for this budget & filters. Try adjusting category or budget and check Rajasthan SSO / myScheme.</p>`;
  revealContent(el);
+ if(typeof updLoanSim==="function")updLoanSim();
+}
+function loanSimHTML(need){
+ const hi=S.lang==="hi",gap=Math.max(0,Math.round(need-S.budget));
+ const initLoan=S.loanAmt!==null?S.loanAmt:(gap>0?gap:Math.round(need*0.5));
+ S.loanAmt=initLoan;
+ const maxLoan=Math.max(2000000,Math.round(need*1.2));
+ return`<div class="grid g2" style="margin-top:8px">
+  <div>
+   <label>${hi?"लोन योजना चुनें":"Loan / subsidy scheme"}</label>
+   <select id="loanSchemeSel" onchange="S.loanScheme=this.value;updLoanSim()">
+    <option value="pmegp" ${S.loanScheme==="pmegp"?"selected":""}>PMEGP (15%–35% margin subsidy)</option>
+    <option value="mudra" ${S.loanScheme==="mudra"?"selected":""}>PM MUDRA (Shishu / Kishor / Tarun · 0% subsidy)</option>
+    <option value="standup" ${S.loanScheme==="standup"?"selected":""}>Stand-Up India (Woman / SC-ST)</option>
+   </select>
+   <p class="sm2 mut" style="margin-top:6px">${gap>0?(hi?`बजट अंतर: <b>${inr(gap)}</b> (अनुमानित सेटअप ${lakh(need)} − बजट ${lakh(S.budget)})`:`Funding gap: <b>${inr(gap)}</b> (est. setup ${lakh(need)} − budget ${lakh(S.budget)})`):(hi?"आपका बजट सेटअप खर्च कवर करता है; वर्किंग कैपिटल के लिए नीचे लोन सिमुलेट करें।":"Your budget covers setup; simulate a working-capital loan below if needed.")}</p>
+  </div>
+  <div>
+   <div class="sl"><span>${hi?"लोन राशि":"Loan amount"}</span><input id="loanAmtRng" type="range" min="0" max="${maxLoan}" step="25000" value="${initLoan}" oninput="S.loanAmt=+this.value;updLoanSim()"><b id="v_loanAmt">${inr(initLoan)}</b></div>
+   <div class="sl"><span>${hi?"ब्याज दर (% सालाना)":"Interest (% p.a.)"}</span><input type="range" min="7" max="18" step="0.5" value="${S.loanRate}" oninput="S.loanRate=+this.value;updLoanSim()"><b id="v_loanRate">${S.loanRate}%</b></div>
+   <div class="sl"><span>${hi?"अवधि (वर्ष)":"Tenure (years)"}</span><input type="range" min="1" max="7" step="1" value="${S.loanYears}" oninput="S.loanYears=+this.value;updLoanSim()"><b id="v_loanYears">${S.loanYears} yr</b></div>
+  </div>
+ </div>
+ <div id="loanResults" style="margin-top:10px"></div>`;
+}
+function updLoanSim(){
+ const box=document.getElementById("loanResults");if(!box||!S.p)return;
+ const hi=S.lang==="hi",loan=Math.max(0,+S.loanAmt||0),rate=+S.loanRate||10.5,yrs=+S.loanYears||5;
+ const va=document.getElementById("v_loanAmt"),vr=document.getElementById("v_loanRate"),vy=document.getElementById("v_loanYears");
+ if(va)va.textContent=inr(loan);if(vr)vr.textContent=rate+"%";if(vy)vy.textContent=yrs+(hi?" वर्ष":" yr");
+ const special=S.scWoman||S.scSt;
+ const subPct=S.loanScheme==="pmegp"?(S.rural?(special?35:25):(special?25:15)):0;
+ const subsidy=Math.round(Math.min(loan,2000000)*subPct/100);
+ const principal=Math.max(0,loan-subsidy);
+ const r=(rate/100)/12,n=yrs*12;
+ const emi=principal===0?0:(r===0?principal/n:principal*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1));
+ const realNet=steady(S.p,SCN.r,dynFor(S.niche),1).net;
+ const postEmi=realNet-emi;
+ const totalInt=Math.max(0,Math.round(emi*n-principal));
+ box.innerHTML=`<div class="grid g4">${kpi(hi?"लोन राशि":"Loan amount",inr(loan),S.loanScheme.toUpperCase())}${kpi(hi?"अनुमानित सब्सिडी":"Est. subsidy",inr(subsidy),subPct?subPct+"% (cap ₹20L project)":"No capital subsidy",subPct?"ok":"")}${kpi(hi?"मासिक EMI":"Monthly EMI",inr(emi),`${yrs} yr @ ${rate}% · int. ${lakh(totalInt)}`)}${kpi(hi?"EMI के बाद शुद्ध लाभ":"Post-EMI net / mo",inr(postEmi),postEmi>=0?(hi?"किश्त के बाद मुनाफा":"Viable after EMI"):(hi?"EMI से कम मुनाफा":"EMI exceeds net profit"),postEmi>=0?"ok":"bad")}</div>
+ <p class="sm2 mut" style="margin-top:8px">${hi?"नोट: PMEGP सब्सिडी (15–35%) ऊपर दिए Woman/SC-ST/Rural फ़िल्टर से जुड़ती है और बैक-एंडेड पात्रता पर निर्भर है।":"Note: PMEGP subsidy (15–35%) syncs with the Woman/SC-ST/Rural filters above and is subject to KVIC eligibility & portal window."}</p>`;
 }
 
 function getNews(){
@@ -789,8 +886,33 @@ function getNews(){
  };
  return base[S.city]||base.Jaipur;
 }
+const NEWS_CACHE=new Map();
 function newsHTML(){
  return `<table><tr><th>Local update / market risk</th><th>Impact</th></tr>`+getNews().map(x=>`<tr><td>${htmlEscape(x[0])}</td><td><span class="pill ${x[1]==="high"?"hi":x[1]==="medium"?"md":"lo"}">${x[1]}</span></td></tr>`).join("")+`</table>`;
+}
+async function loadLiveNews(city,area,niche){
+ const box=document.getElementById("localNewsBox");
+ if(!box)return;
+ const hi=S.lang==="hi",key=[city,(area||"").toLowerCase(),niche,S.lang].join("|");
+ const cached=NEWS_CACHE.get(key);
+ let data=null;
+ if(cached&&Date.now()-cached.time<1800000){data=cached.data}
+ else{
+  try{
+   const r=await fetchWithTimeout(`${API_BASE}/local-news?city=${encodeURIComponent(city)}&niche=${encodeURIComponent(niche)}&area=${encodeURIComponent(area||"")}&lang=${S.lang}`,{},9000);
+   const j=await r.json();
+   if(j&&Array.isArray(j.items)&&j.items.length)data=j;
+  }catch(e){}
+  if(data)NEWS_CACHE.set(key,{time:Date.now(),data});
+ }
+ if(!data)return;
+ const sumHTML=data.summary?`<div class="scn" style="margin-bottom:10px"><b>${hi?"AI मुख्य बिंदु":"AI takeaway"}:</b><div class="sm2" style="white-space:pre-wrap;margin-top:4px">${htmlEscape(data.summary)}</div></div>`:"";
+ const rows=data.items.map(x=>{
+  const cls=x.impact==="high"?"hi":x.impact==="medium"?"md":"lo";
+  const link=x.link?` <a href="${htmlEscape(x.link)}" target="_blank" rel="noopener noreferrer">${htmlEscape(x.source||"Read")} ↗</a>`:"";
+  return `<tr><td>${htmlEscape(x.title)}${link}<div class="sm2 mut">${htmlEscape(x.published||"")}</div></td><td><span class="pill ${cls}">${htmlEscape(x.impact)}</span></td></tr>`;
+ }).join("");
+ box.innerHTML=`${sumHTML}<table><tr><th>${hi?"ताज़ा स्थानीय अपडेट":"Live local market headline"}</th><th>${hi?"प्रभाव":"Impact"}</th></tr>${rows}</table><p class="sm2 mut" style="margin-top:8px">${htmlEscape(data.source)} · ${htmlEscape(data.query)}</p>`;
 }
 
 function saveReport(){
@@ -851,6 +973,7 @@ function reportA(){initP();const n=NICHES[S.niche],need=needed(S.niche,S.city);
  `<div class="grid g4" id="kp"></div>
   <div id="warn" style="margin:14px 0"></div>
   <div class="card"><h3>Mapped businesses near ${htmlEscape(S.area||S.city)}</h3>  <div id="competitionMap" class="map"></div><p id="mapStatus" class="sm2 mut map-status map-loading" role="status" aria-live="polite">Loading OpenStreetMap location and business data...</p><p class="sm2 mut">OpenStreetMap coverage is incomplete; mapped places are not a complete business register.</p></div>
+  <div id="anchorCard" class="card"><h3>${S.lang==="hi"?"फुटफॉल एंकर और गुणवत्ता स्कोर":"Footfall anchors & competitor quality (1.5 km)"}</h3><p class="mut sm2">Loading nearby schools, hospitals, transit stops & quality signals...</p></div>
   <div class="grid g3" id="sc"></div>
   <div class="grid g2" style="margin-top:16px"><div class="card"><div class="row"><h3>Cumulative cash vs months</h3><select class="right noprint" style="width:auto" data-k="cmp"><option value="">Compare with…</option>${Object.keys(NICHES).filter(k=>k!==S.niche).map(k=>`<option value="${k}" ${S.cmp===k?"selected":""}>${NICHES[k].label}</option>`).join("")}</select></div><div class="chart"><canvas id="c1"></canvas></div></div>
   <div class="card"><h3>Realistic cost split / month</h3><div class="chart"><canvas id="c2"></canvas></div></div></div>
@@ -863,9 +986,12 @@ function reportA(){initP();const n=NICHES[S.niche],need=needed(S.niche,S.city);
   ${S.city==="Jaipur"?(()=>{const cx=capexFor(S.niche);return`<div class="card"><h3>Itemized Jaipur CAPEX & Rajasthan wage floor</h3><div class="grid g2"><div><table><tr><th>Setup item</th><th>Est. amount</th></tr><tr><td>Security deposit (3x rent)</td><td>${inr(cx.deposit)}</td></tr><tr><td>Interiors & furniture</td><td>${inr(cx.interiors)}</td></tr><tr><td>Core equipment & POS</td><td>${inr(cx.equipment)}</td></tr><tr><td>Opening inventory</td><td>${inr(cx.inventory)}</td></tr><tr><td><b>Total setup CAPEX</b></td><td><b>${inr(cx.total_setup)}</b></td></tr><tr><td>2-mo working capital buffer</td><td>${inr(cx.working_cap_2mo)}</td></tr></table></div><div><table><tr><th>Rajasthan wage benchmark</th><th>Rate / note</th></tr><tr><td>Unskilled (Gazette floor)</td><td><b>₹285/day</b> (₹7,410/mo)</td></tr><tr><td>Semi-skilled (Gazette floor)</td><td><b>₹297/day</b> (₹7,722/mo)</td></tr><tr><td>Skilled (Gazette floor)</td><td><b>₹309/day</b> (₹8,034/mo)</td></tr><tr><td>Jaipur market hiring rate</td><td>${htmlEscape(cx.role)}</td></tr><tr><td>Overtime rule (Code on Wages)</td><td>Min <b>2×</b> ordinary wage rate</td></tr></table></div></div></div>`})():""}
   ${S.city==="Jaipur"?`<div class="card"><h3>Jaipur statutory fees & JVVNL tariff (FY 2026–27)</h3><div class="grid g2"><div><table><tr><th>Registration</th><th>Official fee / rule</th></tr><tr><td>Udyam & GST</td><td><b>₹0</b> (GST threshold: ₹40L goods / ₹20L services)</td></tr><tr><td>Shops & Est. (LDMS)</td><td><b>₹125–₹750/yr</b> (0–10 staff; 30-day process)</td></tr><tr><td>FSSAI (Food/Kirana)</td><td><b>₹100/yr</b> Basic (&le;₹12L) · <b>₹2,000/yr</b> State (&gt;₹12L)</td></tr><tr><td>Drug Licence (Medical)</td><td><b>₹3,000</b> Form 19 (Forms 20/21 via RajSSO)</td></tr><tr><td>JMC Trade/Health</td><td>Apply to JMC Health Officer (fee per area schedule)</td></tr></table></div><div><table><tr><th>JVVNL NDS (&le;5 kW)</th><th>RERC FY 2026–27 approved tariff</th></tr><tr><td>First 100 units/mo</td><td><b>₹7.00 / unit</b></td></tr><tr><td>Above 100 units/mo</td><td><b>₹8.50 / unit</b></td></tr><tr><td>Fixed charge</td><td><b>₹350</b> (&le;200u) · <b>₹450</b> (&le;500u) · <b>₹700</b> (&gt;500u)</td></tr><tr><td>300-unit example</td><td>~<b>₹2,850/mo</b> before duty & surcharges</td></tr><tr><td>Est. niche licence budget</td><td><b>~${inr(JAIPUR_LIC_FEES[S.niche]||3000)}</b> (incl. filings)</td></tr></table></div></div></div>`:""}
   <div class="card"><h3>Scheme eligibility checker</h3>${schemeHTML()}<p class="mut sm2">Demo eligibility only. Verify current limits and documents on the official scheme portal.</p></div>
-  <div class="card"><h3>Local market updates</h3><div class="alert-card">${newsHTML()}</div></div>
+  <div id="loanSimCard" class="card"><h3>${S.lang==="hi"?"लोन EMI और सब्सिडी सिमुलेटर (MUDRA / PMEGP)":"Loan EMI & subsidy simulator (MUDRA / PMEGP)"}</h3>${loanSimHTML(need)}</div>
+  <div id="weatherCard" class="card"><h3>${S.lang==="hi"?"लाइव मौसम और मांग अलर्ट":"Live weather & demand intelligence"}</h3><p class="mut sm2">Loading Open-Meteo 7-day forecast...</p></div>
+  <div id="calendarCard" class="card"><h3>${S.lang==="hi"?"आने वाले त्योहार और पीक सीज़न (45 दिन)":"Upcoming 45-day peak & festival calendar"}</h3><p class="mut sm2">Loading Indian holiday & seasonal demand windows...</p></div>
+  <div class="card"><h3>Local market updates</h3><div id="localNewsBox" class="alert-card">${newsHTML()}</div></div>
   <div class="card"><h3>Transparency panel</h3><div id="tr"></div></div>`;
- updReport();updScheme();loadCompetitionMap(S.niche,S.city,S.area)}
+ updReport();updScheme();loadCompetitionMap(S.niche,S.city,S.area);loadWeatherCard(S.niche,S.city,S.area);loadAnchorIntel(S.niche,S.city,S.area);loadLiveNews(S.city,S.area,S.niche);loadPeakCalendar(S.niche,S.city)}
 function risks(k){const lic=["medical","cafe","cloud"].includes(k);const r=[["Demand is lower than estimated","md","Survey the area for 2 weeks and use soft-launch offers"],["Competition increases","hi","Differentiate the menu or service, create a loyalty program, and complete a Google Business Profile"],["Rent or costs increase","md","Use a three-year lease lock-in where possible and target rent at 10-12% of revenue"],["Licence delay",lic?"hi":"lo","Apply early: "+NICHES[k].lic],["Cash shortage in 3 months","hi","Reserve six months of working capital"]],L={hi:"High",md:"Medium",lo:"Low"};
  return`<table><tr><th>Risk</th><th>Prob.</th><th>Fix</th></tr>${r.map(x=>`<tr><td>${x[0]}</td><td><span class="pill ${x[1]}">${L[x[1]]}</span></td><td>${x[2]}</td></tr>`).join("")}</table>`}
 function updReport(){const p=S.p,n=NICHES[S.niche],B=S.budget,dyn=dynFor(S.niche);labels();
@@ -874,7 +1000,8 @@ function updReport(){const p=S.p,n=NICHES[S.niche],B=S.budget,dyn=dynFor(S.niche
  const dataBadge=S.src?.locality?kpi("Financial data",S.src.locality,"Snowflake + benchmarks","ok"):kpi("Financial data","Estimate","Not verified for this locality");
  document.getElementById("kp").innerHTML=kpi("Realistic payback",rr.cf.pay?rr.cf.pay+" months":"Not recovered","investment "+lakh(B),rr.cf.pay?"ok":"bad")+kpi("Net / month",inr(rr.st.net),`${dyn.days} days/mo · steady avg`,rr.st.net<0?"bad":"ok")+kpi("Break-even",isFinite(be)?Math.ceil(be)+"/day":"—","customers/day after app fees")+dataBadge;
  const need=needed(S.niche,S.city);
- document.getElementById("warn").innerHTML=B<need?`<span class="warn status-line">${svg("warn")}<span>Estimated ${n.label} setup cost is about ${lakh(need)}; the current budget is lower. Consider a smaller scope or funding options.</span></span>`:`<span class="ok status-line">${svg("ok")}<span>Budget covers the illustrative setup estimate of about ${lakh(need)}.</span></span>`;
+  document.getElementById("warn").innerHTML=B<need?`<span class="warn status-line">${svg("warn")}<span>Estimated ${n.label} setup cost is about ${lakh(need)}; the current budget is lower. <a href="#loanSimCard">Simulate MUDRA / PMEGP loan ↓</a></span></span>`:`<span class="ok status-line">${svg("ok")}<span>Budget covers the illustrative setup estimate of about ${lakh(need)}.</span></span>`;
+ if(typeof updLoanSim==="function")updLoanSim();
  document.getElementById("sc").innerHTML=["o","r","c"].map(k=>{const s=SCN[k],x=R[k];const mNote=dyn.agg_drag?` (${Math.round((p.margin/100+s.m)*100)}%−${dyn.agg_drag}% app)`:"" ;return`<div class="scn ${s.cls}"><h4>${s.name} · estimate</h4><div class="big">${x.cf.pay?x.cf.pay+" months":"No payback"}</div><table><tr><td>Est. customers/day</td><td>${Math.round(x.st.cust)}</td></tr><tr><td>Est. avg bill</td><td>${inr(p.ticket*s.t)}</td></tr><tr><td>Est. revenue/month</td><td>${inr(x.st.rev)}</td></tr><tr><td>Effective margin</td><td>${Math.round(x.st.effM*100)}%${mNote}</td></tr><tr><td>Est. fixed costs</td><td>${inr(x.st.fixed)}</td></tr><tr><td><b>Est. net/month</b></td><td class="${x.st.net<0?"bad":"ok"}"><b>${inr(x.st.net)}</b></td></tr></table></div>`}).join("");
  const startMo=new Date().getMonth();
  const labelsX=Array.from({length:37},(_,i)=>i===0?"Start":`M${i} (${MONTHS[(startMo+i-1)%12]})`),ds=["o","r","c"].map(k=>({label:SCN[k].name,data:cash(p,SCN[k],B,36,dyn).cum,borderColor:SCN[k].col,pointRadius:0,tension:.22}));
@@ -994,10 +1121,19 @@ async function loadCompetitionMap(niche,city,area){
    let request=OSM_MAP_PENDING.get(cacheKey);
    if(!request){
     request=(async()=>{
-     const geo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(query),{headers:{Accept:"application/json"}},12000);
-     if(!geo.ok)throw new Error("Location lookup returned HTTP "+geo.status);
-     if(!(geo.headers.get("content-type")||"").includes("json"))throw new Error("Location lookup returned non-JSON data");
-     const places=await geo.json();
+     const isPin=/^\d{6}$/.test(locality);
+     let places=[];
+     if(isPin){
+      const pinGeo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&postalcode="+encodeURIComponent(locality),{headers:{Accept:"application/json"}},12000);
+      if(pinGeo.ok&&(pinGeo.headers.get("content-type")||"").includes("json"))places=await pinGeo.json();
+     }
+     if(!places.length){
+      const qStr=isPin&&S.pinInfo&&!S.pinInfo.error?[S.pinInfo.areas?.[0],S.pinInfo.district,S.pinInfo.state,"India"].filter(Boolean).join(", "):query;
+      const geo=await fetchWithTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(qStr),{headers:{Accept:"application/json"}},12000);
+      if(!geo.ok)throw new Error("Location lookup returned HTTP "+geo.status);
+      if(!(geo.headers.get("content-type")||"").includes("json"))throw new Error("Location lookup returned non-JSON data");
+      places=await geo.json();
+     }
      if(!places.length)return null;
      const resultCenter=[parseFloat(places[0].lat),parseFloat(places[0].lon)];
      if(!resultCenter.every(Number.isFinite))throw new Error("Location lookup returned invalid coordinates");
@@ -1042,6 +1178,8 @@ async function loadCompetitionMap(niche,city,area){
   const checkedAt=new Date(dataTime).toLocaleTimeString();
   setMapStatus(`${fromCache?"Cached":sourceName==="VK Maps Overpass"?"Fetched":"Fetched via "+sourceName} ${countLabel} matching mapped places within 2 km of ${matchedLocation} at ${checkedAt}. Coverage is incomplete; this is not a full business census.`,false);
   if(countEl)countEl.textContent=countLabel;
+  loadWeatherCard(niche,city,area,center);
+  loadAnchorIntel(niche,city,area,center);
  }catch(e){
   const reason=e.name==="AbortError"?"request timed out":e.message;
   setMapStatus("OpenStreetMap lookup failed: "+reason,false);
@@ -1058,18 +1196,201 @@ function reportC(){const n=NICHES[S.niche],d=defaults(S.city,S.niche),dyn=dynFor
  document.getElementById("rep").innerHTML=head(`${svg(n.ic,"ic-badge")}<span>${n.label} · health check</span>`,`${S.city} · ${htmlEscape(S.area)} · ${days} working days/mo`)+
  `<div class="grid g4">${kpi("Health score",health===null?"—":health+"/100","estimate from entered sales/costs",health===null?"":health>=50?"ok":"bad")}${kpi("Break-even sales",inr(be),"estimated per month")}${kpi("Need per day","~"+inr(be/days),days+" working days")}${`<div class="kpi"><small>OSM-mapped places (2 km)</small><div class="v" id="competitionCount">—</div><div class="s">coverage may be incomplete</div></div>`}</div>
  <div class="card" style="margin-top:16px"><h3>Mapped businesses near ${htmlEscape(S.area)}</h3><div id="competitionMap" class="map"></div><p id="mapStatus" class="sm2 mut map-status map-loading" role="status" aria-live="polite">Loading OpenStreetMap location and business data...</p><p class="sm2 mut">OpenStreetMap coverage is incomplete; mapped places are not a complete business register.</p></div>
+ <div id="anchorCard" class="card"><h3>${hi?"फुटफॉल एंकर और गुणवत्ता स्कोर":"Footfall anchors & competitor quality (1.5 km)"}</h3><p class="mut sm2">Loading nearby schools, hospitals, transit stops & quality signals...</p></div>
  <div class="grid g2" style="margin-top:16px"><div class="card"><h3>Sales vs break-even</h3><div class="chart"><canvas id="k1"></canvas></div>${sales?`<p class="${head2>=0?"ok":"bad"}">Your sales are ${Math.abs(head2).toFixed(0)}% ${head2>=0?"above":"below"} break-even.</p>`:""}</div>
  <div class="card"><h3>Monthly cost split</h3><div class="chart"><canvas id="k2"></canvas></div></div></div>
  <div class="grid g2"><div class="card"><h3>Stock to add and reduce</h3><div class="grid g2"><div><b class="ok">Add</b><ul>${n.stock.map(x=>`<li>${x}</li>`).join("")}</ul></div><div><b class="warn">Reduce</b><ul>${n.cut.map(x=>`<li>${x}</li>`).join("")}</ul></div></div></div>
  <div class="card"><h3>Estimated peak time & season</h3><p>${n.peak}</p><h3 style="margin-top:14px">Pricing input (self-reported)</h3><p>${pr}</p></div></div>
  <div class="grid g2"><div class="card"><h3>Digital growth steps</h3><ul><li>Create a Google Business Profile</li><li>Create a WhatsApp Business catalog</li><li>Place a UPI QR code at the counter</li><li>Offer local delivery within 2-3 km</li></ul></div>
  <div class="card"><h3>Risk alerts</h3><ul><li>If a supermarket or mall opens nearby, emphasize delivery and personal service</li><li>If rent increases, negotiate before lease renewal</li><li>For online competition, promote WhatsApp orders and repeat-customer offers</li></ul></div></div>
- <div class="grid g2"><div class="card"><h3>Scheme eligibility</h3>${schemeHTML()}</div><div class="card"><h3>Local market updates</h3><div class="alert-card">${newsHTML()}</div></div></div>
+ <div class="grid g2"><div class="card"><h3>Scheme eligibility</h3>${schemeHTML()}</div><div class="card"><h3>Local market updates</h3><div id="localNewsBox" class="alert-card">${newsHTML()}</div></div></div>
+ <div id="weatherCard" class="card"><h3>${hi?"लाइव मौसम और 7-दिन की दुकान तैयारी":"Live weather & 7-day shop prep"}</h3><p class="mut sm2">Loading Open-Meteo 7-day forecast...</p></div>
+ <div id="calendarCard" class="card"><h3>${hi?"आने वाले त्योहार और पीक सीज़न (45 दिन)":"Upcoming 45-day peak & festival calendar"}</h3><p class="mut sm2">Loading Indian holiday & seasonal demand windows...</p></div>
  <div class="card"><h3>30-day action plan</h3><table>${PLAN_C[S.prob].map((x,i)=>`<tr><th style="width:190px">${wk[i]}</th><td>${x}</td></tr>`).join("")}</table></div>
  <div class="card"><h3>Transparency</h3><p class="sm2 mut">Financial values use starter estimates plus your entered rent, staff, and sales; replace starter values with actual figures. Nearby mapped businesses are from OpenStreetMap and may be incomplete. Break-even = (rent + staff + other) ÷ estimated margin. This is guidance, not a guarantee.</p></div>`;
  mk("k1",{type:"bar",data:{labels:["Break-even","Your sales","Target (+30%)"],datasets:[{data:[Math.round(be),sales,Math.round(be*1.3)],backgroundColor:[chartColors[3],chartColors[0],chartColors[2]]}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}}}});
  mk("k2",{type:"doughnut",data:{labels:["Stock/COGS","Rent","Staff","Other"],datasets:[{data:[Math.round(sales*(1-d.margin/100)),S.rent,S.staff,Math.round(d.other*sz)],backgroundColor:[chartColors[4],chartColors[3],chartColors[1],chartColors[0]],borderWidth:0}]},options:{maintainAspectRatio:false}});
- loadCompetitionMap(S.niche,S.city,S.area);updScheme();}
+ loadCompetitionMap(S.niche,S.city,S.area);loadWeatherCard(S.niche,S.city,S.area);loadAnchorIntel(S.niche,S.city,S.area);loadLiveNews(S.city,S.area,S.niche);loadPeakCalendar(S.niche,S.city);updScheme();}
+
+const WEATHER_CACHE=new Map();
+const WEATHER_RULES={
+ cafe:{rain:["Dine-in may dip during rain, while evening delivery orders rise.","Keep hot beverages, snacks & spill-proof delivery cups stocked."],hot:["High afternoon heat shifts footfall to late evening & cold drinks.","Highlight cold coffee/shakes and run Swiggy/Zomato combos."],cold:["Cool weather boosts evening hot coffee & snack cravings.","Promote hot beverages and warm bakery combos in evening hours."],mild:["Pleasant weather supports steady walk-ins throughout the day.","Focus on outdoor/window seating and impulse snack upsells."]},
+ cloud:{rain:["Rainy days typically lift online food delivery orders.","Stock extra tamper-proof packaging, rain covers & prep peak riders."],hot:["Extreme heat increases lunch & dinner delivery preference.","Promote combo thalis and cold beverages on delivery apps."],cold:["Cool weather increases hot meal & soup/biryani orders.","Keep thermal packaging ready so food stays hot in transit."],mild:["Normal delivery demand expected across lunch and dinner slots.","Optimize menu combos to raise average order value."]},
+ medical:{rain:["Monsoon/rainy humidity drives higher seasonal cold & infection demand.","Prioritize fever, allergy, antiseptic & digestive OTC stock."],hot:["Heat increases dehydration, skin-care & electrolyte demand.","Keep ORS, sunscreen, glucose & cooling powders in front display."],cold:["Drop in temperature lifts cough, cold & joint-care refills.","Stock winter OTC meds, inhalers, balms & immunity supplements."],mild:["Steady chronic-care and prescription refill demand expected.","Focus on monthly chronic-care reminders and fast billing."]},
+ kirana:{rain:["Rain encourages nearby home-delivery & instant-snack purchases.","Promote WhatsApp local delivery and keep staples/tea/snacks stocked."],hot:["Warm weather drives high turnover on cold drinks, dairy & ice-cream.","Verify deep-freezer uptime and stock fast-moving cold SKUs."],cold:["Cooler weather lifts tea/coffee, dry fruits & evening snack sales.","Bundle winter staples and promote morning milk/bread delivery."],mild:["Steady daily household grocery demand expected.","Keep fresh dairy/produce visible to defend against quick-commerce."]},
+ salon:{rain:["Rain can slow spontaneous walk-ins during peak hours.","Send WhatsApp reminders for pre-booked slots and off-peak discounts."],hot:["Heat drives hair-spa, detan & cooling facial demand.","Bundle detan/cleanup packages for late-afternoon slow hours."],cold:["Cool, dry weather lifts skin-hydration, hair-spa & wedding prep.","Promote moisturizing facials and bridal/grooming combos."],mild:["Comfortable weather supports healthy salon walk-in traffic.","Focus on weekend pre-bookings and retail hair/skin upsells."]},
+ mobile:{rain:["Heavy rain reduces casual bazaar footfall.","Offer doorstep repair pickup/drop and waterproof pouch upsells."],hot:["Afternoon bazaar walk-ins shift toward evenings.","Schedule repair promotions and accessory deals for 5–9 PM."],cold:["Pleasant daytime weather supports steady market footfall.","Highlight fast screen/battery repairs and branded accessories."],mild:["Normal walk-in flow for accessories and repairs.","Display fast-moving chargers, cables & tempered glass upfront."]},
+ stationery:{rain:["Rain can disrupt student walk-ins; demand shifts to protective items.","Keep plastic folders, waterproof covers & bulk xerox ready."],hot:["Hot afternoons slow midday walk-ins.","Target morning school hours & evening coaching batch timings."],cold:["Cool weather supports steady coaching & school-hour footfall.","Stock exam boards, spiral binding & test-series print supplies."],mild:["Steady student and office supply demand expected.","Bundle notebooks, pens & print services for higher ticket size."]},
+ clothing:{rain:["Rain slows open-market browsing and impulse walk-ins.","Run WhatsApp catalog previews and offer easy exchange assurance."],hot:["Heat increases demand for breathable cottons & light ethnic wear.","Feature summer cottons upfront and keep store cooling comfortable."],cold:["Cooler temperatures lift jackets, shawls & layered festive wear.","Move knitwear/winter stock to prime display racks."],mild:["Pleasant weather supports family high-street shopping.","Focus on festive/wedding curation and combo offers."]}
+};
+function weatherCodeText(code,hi){
+ const c=+code||0;
+ if(c===0)return hi?"साफ़ मौसम":"Clear";
+ if(c<=3)return hi?"हल्के बादल":"Cloudy";
+ if(c===45||c===48)return hi?"कोहरा":"Fog";
+ if(c>=51&&c<=67)return hi?"बारिश / बूंदाबांदी":"Rain";
+ if(c>=80&&c<=82)return hi?"तेज़ बारिश":"Showers";
+ if(c>=95)return hi?"आंधी-तूफ़ान":"Storm";
+ return hi?"सामान्य":"Fair";
+}
+function buildWeatherClient(raw,niche){
+ const cur=raw.current||{},d=raw.daily||{};
+ const tmax=(d.temperature_2m_max||[]).map(Number),tmin=(d.temperature_2m_min||[]).map(Number),rain=(d.precipitation_sum||[]).map(Number),dates=d.time||[],codes=d.weather_code||[];
+ const avgMax=tmax.length?tmax.reduce((a,b)=>a+b,0)/tmax.length:(+cur.temperature_2m||28);
+ const maxC=tmax.length?Math.max(...tmax):avgMax,minC=tmin.length?Math.min(...tmin):(+cur.temperature_2m||18);
+ const totalRain=Math.round(rain.reduce((a,b)=>a+b,0)*10)/10,rainyDays=rain.filter(r=>r>=2).length;
+ const bucket=(rainyDays>=2||totalRain>=10)?"rain":(maxC>=35?"hot":(minC<=15?"cold":"mild"));
+ const [impact,action]=(WEATHER_RULES[niche]||WEATHER_RULES.cafe)[bucket];
+ const baseU=["cafe","cloud","salon","kirana"].includes(niche)?260:170,coolU=Math.max(0,Math.round((avgMax-24)*18)),units=baseU+coolU;
+ const fixed=units<=200?350:(units<=500?450:700),estBill=Math.round(fixed+Math.min(units,100)*7+Math.max(0,units-100)*8.5);
+ return{
+  source:"Open-Meteo live forecast",
+  current:{temp_c:cur.temperature_2m,humidity_pct:cur.relative_humidity_2m,precip_mm:cur.precipitation||0,code:cur.weather_code||0},
+  outlook:{bucket,max_c:Math.round(maxC*10)/10,min_c:Math.round(minC*10)/10,total_rain_mm:totalRain,rainy_days:rainyDays},
+  business:{impact,action,power:{units,est_bill:estBill,cooling_units:coolU}},
+  forecast:dates.slice(0,7).map((dt,i)=>({date:dt,tmax:tmax[i],tmin:tmin[i],rain_mm:rain[i]||0,code:codes[i]||0}))
+ };
+}
+function applyWeatherPower(estBill){
+ if(!S.p)return;
+ S.p.other=Math.max(S.p.other,estBill+3000);
+ document.querySelectorAll('input[type="range"]').forEach(el=>{if((el.getAttribute("oninput")||"").includes("S.p.other")){el.max=Math.max(+el.max,S.p.other);el.value=S.p.other}});
+ updReport();
+}
+async function loadWeatherCard(niche,city,area,coords){
+ const el=document.getElementById("weatherCard");
+ if(!el)return;
+ const hi=S.lang==="hi";
+ const pt=coords||(MAP_CITIES[city]||MAP_CITIES.Jaipur);
+ const key=[niche,city,pt[0].toFixed(2),pt[1].toFixed(2)].join("|");
+ const cached=WEATHER_CACHE.get(key);
+ let data=null;
+ if(cached&&Date.now()-cached.time<1800000){data=cached.data}
+ else{
+  try{
+   const r=await fetchWithTimeout(`${API_BASE}/weather?city=${encodeURIComponent(city)}&niche=${encodeURIComponent(niche)}&lat=${pt[0]}&lon=${pt[1]}`,{},5000);
+   const j=await r.json();
+   if(j&&j.current&&!j.error)data=j;
+  }catch(e){}
+  if(!data){
+   try{
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${pt[0]}&longitude=${pt[1]}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia%2FKolkata&forecast_days=7`;
+    const r=await fetchWithTimeout(url,{},8000);
+    if(r.ok)data=buildWeatherClient(await r.json(),niche);
+   }catch(e){}
+  }
+  if(data)WEATHER_CACHE.set(key,{time:Date.now(),data});
+ }
+ if(!data){
+  el.innerHTML=`<h3>${hi?"लाइव मौसम और मांग अलर्ट":"Live weather & demand intelligence"}</h3><p class="mut sm2">${hi?"मौसम डेटा अभी उपलब्ध नहीं है।":"Live weather data is temporarily unavailable."}</p>`;
+  return;
+ }
+ const c=data.current,o=data.outlook,b=data.business,pw=b.power;
+ const bPill=o.bucket==="rain"?"hi":o.bucket==="hot"?"md":"lo";
+ const dayTiles=(data.forecast||[]).map(d=>{
+  const dt=d.date?new Date(d.date+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short"}):"";
+  return `<div class="wx-day"><b>${htmlEscape(dt)}</b><span>${Math.round(d.tmin)}°–${Math.round(d.tmax)}°C</span><small>${weatherCodeText(d.code,hi)}${d.rain_mm>=1?` · ${d.rain_mm}mm`:""}</small></div>`;
+ }).join("");
+ el.innerHTML=`<div class="row"><h3 class="h-ic" style="margin:0">${svg("spark","ic-badge")}<span>${hi?"लाइव मौसम और मांग अलर्ट":"Live weather & demand intelligence"} · ${htmlEscape(area||city)}</span></h3><span class="pill ${bPill} right">${htmlEscape(o.bucket.toUpperCase())} · ${htmlEscape(weatherCodeText(c.code,hi))}</span></div>
+ <div class="grid g3" style="margin-top:12px">
+  <div class="scn"><b>${c.temp_c}°C</b> <span class="sm2 mut">(${hi?"नमी":"Humidity"} ${c.humidity_pct}%)</span><div class="sm2 mut">${hi?"7-दिन सीमा":"7-day range"}: ${o.min_c}°–${o.max_c}°C · ${hi?"बारिश":"Rain"} ${o.total_rain_mm}mm</div></div>
+  <div class="scn"><b>${hi?"बिजनेस प्रभाव":"Business impact"}</b><div class="sm2">${htmlEscape(b.impact)}</div></div>
+  <div class="scn"><b>${hi?"दुकान एक्शन":"Recommended action"}</b><div class="sm2">${htmlEscape(b.action)}</div></div>
+ </div>
+ <div class="wx-days">${dayTiles}</div>
+ <div class="row sm2 mut"><span>${hi?"अनुमानित मासिक बिजली लोड":"Est. monthly power load"}: <b>${pw.units} units</b> (~<b>${inr(pw.est_bill)}/mo</b> JVVNL slab, ${pw.cooling_units} cooling units) · ${htmlEscape(data.source)}</span>${S.mode==="A"?`<button type="button" class="sm right noprint" onclick="applyWeatherPower(${pw.est_bill})">${hi?"Other खर्च में जोड़ें":"Include in Other/mo"}</button>`:""}</div>`;
+}
+
+const ANCHOR_CACHE=new Map();
+function scoreAnchorsClient(elements,niche){
+ const c={education:0,healthcare:0,transit:0,retail_hub:0};
+ (elements||[]).forEach(el=>{
+  const t=el.tags||{},am=t.amenity||"",sh=t.shop||"";
+  if(["school","college","university"].includes(am))c.education++;
+  else if(["hospital","clinic"].includes(am))c.healthcare++;
+  else if(t.highway==="bus_stop"||["station","subway_entrance"].includes(t.railway))c.transit++;
+  else if(["mall","supermarket","department_store"].includes(sh))c.retail_hub++;
+ });
+ const raw=Math.min(100,c.education*6+c.healthcare*5+c.transit*4+c.retail_hub*10);
+ const tier=raw>=60?"High":(raw>=25?"Moderate":"Low (sparse OSM)");
+ const insight=["cafe","stationery","cloud"].includes(niche)?`Student & youth pull: ${c.education} schools/colleges and ${c.transit} transit stops mapped.`:niche==="medical"?`Prescription catchment: ${c.healthcare} hospitals/clinics and ${c.transit} transit stops mapped.`:`Walk-in catchment: ${c.retail_hub} retail hubs, ${c.transit} transit stops & ${c.education} schools mapped.`;
+ return{counts:c,footfall_score:raw,tier,insight,source:"OpenStreetMap 1.5 km anchors"};
+}
+async function loadAnchorIntel(niche,city,area,coords){
+ const el=document.getElementById("anchorCard");
+ if(!el)return;
+ const hi=S.lang==="hi",pt=coords||(MAP_CITIES[city]||MAP_CITIES.Jaipur);
+ const key=[niche,city,pt[0].toFixed(2),pt[1].toFixed(2)].join("|");
+ const cached=ANCHOR_CACHE.get(key);
+ let data=null;
+ if(cached&&Date.now()-cached.time<600000){data=cached.data}
+ else{
+  try{
+   const r=await fetchWithTimeout(`${API_BASE}/locality-intel?city=${encodeURIComponent(city)}&niche=${encodeURIComponent(niche)}&lat=${pt[0]}&lon=${pt[1]}`,{},22000);
+   const j=await r.json();
+   if(j&&(j.anchors||j.google_places||j.mappls_places))data=j;
+  }catch(e){}
+  if(!data||!data.anchors){
+   try{
+    const q=`[out:json][timeout:15];(node["amenity"~"school|college|hospital|clinic"](around:1500,${pt[0]},${pt[1]});node["highway"="bus_stop"](around:1500,${pt[0]},${pt[1]});node["shop"="supermarket"](around:1500,${pt[0]},${pt[1]}););out qt 120;`;
+    const res=await fetchOverpass(q);
+    data={...(data||{}),anchors:scoreAnchorsClient(res.data.elements||[],niche)};
+   }catch(e){}
+  }
+  if(data&&(data.anchors||data.google_places||data.mappls_places))ANCHOR_CACHE.set(key,{time:Date.now(),data});
+ }
+ if(!data||(!data.anchors&&!data.google_places&&!data.mappls_places)){
+  el.innerHTML=`<h3>${hi?"फुटफॉल एंकर और गुणवत्ता स्कोर":"Footfall anchors & competitor quality (1.5 km)"}</h3><p class="mut sm2">${hi?"एंकर डेटा अभी लोड नहीं हो सका।":"Footfall anchor data is temporarily unavailable."}</p>`;
+  return;
+ }
+ const a=data.anchors,gp=data.google_places,mp=data.mappls_places;
+ const pillCls=a?(a.footfall_score>=60?"lo":a.footfall_score>=25?"md":"hi"):"md";
+ const anchorHTML=a?`<div class="grid g4" style="margin-top:12px">
+  <div class="kpi"><small>${hi?"फुटफॉल स्कोर":"Footfall score"}</small><div class="v">${a.footfall_score}/100</div><div class="s">${htmlEscape(a.tier)}</div></div>
+  <div class="kpi"><small>${hi?"स्कूल / कॉलेज":"Schools & colleges"}</small><div class="v">${a.counts.education}</div><div class="s">${hi?"1.5 किमी दायरा":"within 1.5 km"}</div></div>
+  <div class="kpi"><small>${hi?"अस्पताल / क्लिनिक":"Hospitals & clinics"}</small><div class="v">${a.counts.healthcare}</div><div class="s">${hi?"1.5 किमी दायरा":"within 1.5 km"}</div></div>
+  <div class="kpi"><small>${hi?"ट्रांजिट व रिटेल हब":"Transit & retail hubs"}</small><div class="v">${a.counts.transit+a.counts.retail_hub}</div><div class="s">${a.counts.transit} stops · ${a.counts.retail_hub} hubs</div></div>
+ </div><p class="sm2" style="margin-top:10px">${htmlEscape(a.insight)}</p>`:"";
+ const mpHTML=mp?(mp.error?`<p class="sm2 warn" style="margin-top:6px">Mappls Places: ${htmlEscape(mp.error)} (check MAPPLS_CLIENT_ID / MAPPLS_CLIENT_SECRET in .env)</p>`:`<div class="scn" style="margin-top:10px"><b>Mappls Nearby (2 km):</b> ${mp.count} Indian listings found.${mp.top_places?.length?`<div class="sm2 mut" style="margin-top:6px">Sample: ${mp.top_places.map(x=>`${htmlEscape(x.name)}${x.dist_m?` (${x.dist_m}m)`:""}`).join(" · ")}</div>`:""}</div>`):"";
+ const gpHTML=gp?`<div class="scn" style="margin-top:10px"><b>Google Places quality signal:</b> ${gp.count} nearby · avg rating <b>${gp.avg_rating??"—"}★</b> (${gp.rated_count} rated). ${htmlEscape(gp.gap_insight)}${gp.top_places?.length?`<div class="sm2 mut" style="margin-top:6px">Top rated: ${gp.top_places.map(x=>`${htmlEscape(x.name)} (${x.rating}★, ${x.reviews} reviews)`).join(" · ")}</div>`:""}</div>`:(!mp?`<p class="sm2 mut" style="margin-top:6px">Optional: add <code>MAPPLS_CLIENT_ID</code>/<code>MAPPLS_CLIENT_SECRET</code> or <code>GOOGLE_PLACES_API_KEY</code> in <code>.env</code> for directory ratings.</p>`:"");
+ el.innerHTML=`<div class="row"><h3 class="h-ic" style="margin:0">${svg("modeB","ic-badge")}<span>${hi?"फुटफॉल एंकर और गुणवत्ता स्कोर":"Footfall anchors & competitor quality (1.5 km)"} · ${htmlEscape(area||city)}</span></h3>${a?`<span class="pill ${pillCls} right">${htmlEscape(a.tier)}</span>`:""}</div>${anchorHTML}${mpHTML}${gpHTML}`;
+}
+
+const CALENDAR_CACHE=new Map();
+function fallbackPeakCalendar(niche,city){
+ const mo=new Date().getMonth()+1;
+ const seasons=[];
+ if([11,12,1,2].includes(mo))seasons.push({name:"Winter Wedding / Saava Peak",action:"Stock ethnic/bridal packs, dry fruits & festive gifting 2–3 weeks early.",relevant:["salon","clothing","kirana","cafe"].includes(niche)});
+ if([1,2,3].includes(mo))seasons.push({name:"Board & Coaching Exam Season",action:"Keep exam stationery, xerox paper, coffee combos & budget accessories ready.",relevant:["stationery","cafe","mobile"].includes(niche)});
+ if([4,6,7].includes(mo))seasons.push({name:"School & Coaching Reopening",action:"Stock notebooks, uniforms, school bags & art kits ahead of batch starts.",relevant:["stationery","clothing"].includes(niche)});
+ if([7,8,9].includes(mo))seasons.push({name:"Monsoon Demand Shift",action:"Increase fever/allergy OTC stock, delivery packaging & home-delivery focus.",relevant:["medical","cloud","kirana"].includes(niche)});
+ if([10,11].includes(mo))seasons.push({name:"Navratri–Diwali Mega Peak",action:"Lock festive inventory & supplier credit 3 weeks before Dhanteras/Diwali.",relevant:["clothing","kirana","mobile","salon","cafe"].includes(niche)});
+ return{source:"Offline seasonal peak baseline",city,niche,window_days:45,events:[],seasons};
+}
+async function loadPeakCalendar(niche,city){
+ const el=document.getElementById("calendarCard");
+ if(!el)return;
+ const hi=S.lang==="hi",key=[niche,city].join("|");
+ const cached=CALENDAR_CACHE.get(key);
+ let data=null;
+ if(cached&&Date.now()-cached.time<3600000){data=cached.data}
+ else{
+  try{
+   const r=await fetchWithTimeout(`${API_BASE}/peak-calendar?niche=${encodeURIComponent(niche)}&city=${encodeURIComponent(city)}&days=45`,{},7000);
+   const j=await r.json();
+   if(j&&(Array.isArray(j.events)||Array.isArray(j.seasons)))data=j;
+  }catch(e){}
+  if(!data)data=fallbackPeakCalendar(niche,city);
+  CALENDAR_CACHE.set(key,{time:Date.now(),data});
+ }
+ const seasonsHTML=(data.seasons||[]).map(s=>`<div class="scn" style="margin-bottom:8px"><b>${htmlEscape(s.name)}</b> ${s.relevant?`<span class="pill lo">${hi?"आपके लिए खास":"High fit"}</span>`:""}<div class="sm2">${htmlEscape(s.action)}</div></div>`).join("");
+ const eventsHTML=(data.events||[]).length?`<table><tr><th>${hi?"तारीख":"Date"}</th><th>${hi?"त्योहार / अवसर":"Holiday / Event"}</th><th>${hi?"तैयारी":"Prep"}</th><th>${hi?"एक्शन":"Action"}</th></tr>`+data.events.map(ev=>{
+  const cls=ev.days_left<=10?"hi":ev.days_left<=25?"md":"lo";
+  const lbl=ev.days_left===0?(hi?"आज":"Today"):`${ev.days_left}d`;
+  return`<tr><td>${htmlEscape(ev.date)}</td><td><b>${htmlEscape(ev.name)}</b></td><td><span class="pill ${cls}">${lbl}</span></td><td class="sm2">${htmlEscape(ev.action)}</td></tr>`;
+ }).join("")+`</table>`:`<p class="sm2 mut">${hi?"आगामी 45 दिनों के लिए लाइव छुट्टियों की सूची ऑफ़लाइन है; मौसमी पीक विंडो ऊपर देखें।":"Live holiday feed offline; active seasonal demand windows are shown above."}</p>`;
+ el.innerHTML=`<div class="row"><h3 class="h-ic" style="margin:0">${svg("payback","ic-badge")}<span>${hi?"आने वाले त्योहार और पीक सीज़न (45 दिन)":"Upcoming 45-day peak & festival calendar"}</span></h3><span class="right sm2 mut">${htmlEscape(data.source)}</span></div><div style="margin-top:12px">${seasonsHTML}${eventsHTML}</div>`;
+}
 
  document.getElementById("langEN").classList.add("on");
  render();
