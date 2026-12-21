@@ -798,11 +798,63 @@ def _external_property_links(city: str, locality: str) -> list[dict]:
 
 
 _SHOP_FALLBACK_LOCK = threading.Lock()
-_SHOP_FALLBACK_PATH = os.path.join(tempfile.gettempdir(), "venturax_shop_listings.json")
+_SHOP_FALLBACK_PATH = os.path.join(tempfile.gettempdir(), "venturax_shop_listings_v2.json")
+
+def _sample_shop_svg(title: str, tag: str, accent: str = "#2563EB") -> str:
+    import base64
+    safe_t = re.sub(r"[<>&\"']", "", title)[:26]
+    safe_g = re.sub(r"[<>&\"']", "", tag)[:18]
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
+        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0%" stop-color="#EFF6FF"/><stop offset="100%" stop-color="#DBEAFE"/>'
+        f'</linearGradient></defs><rect width="640" height="360" fill="url(#g)"/>'
+        f'<rect x="190" y="95" width="260" height="175" rx="14" fill="#fff" stroke="{accent}" stroke-width="5"/>'
+        f'<path d="M175 110h290l-16-42H191z" fill="{accent}"/>'
+        f'<rect x="225" y="142" width="110" height="82" rx="6" fill="#DBEAFE"/>'
+        f'<rect x="355" y="142" width="62" height="128" rx="6" fill="#1E3A8A"/>'
+        f'<rect x="28" y="24" width="185" height="34" rx="17" fill="{accent}"/>'
+        f'<text x="120" y="46" fill="#fff" font-family="Arial,sans-serif" font-size="14" font-weight="bold" text-anchor="middle">{safe_g}</text>'
+        f'<text x="320" y="318" fill="#0F172A" font-family="Arial,sans-serif" font-size="18" font-weight="bold" text-anchor="middle">{safe_t}</text>'
+        f'</svg>'
+    )
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+def _make_sample(sid, city, loc, ltype, title, sqft, price, dep, addr, desc, phone, owner):
+    acc = "#DC2626" if ltype == "sale" else "#2563EB"
+    badge = f"{loc.upper()} · {'SALE' if ltype == 'sale' else 'RENT'}"
+    return {
+        "id": sid, "city": city, "locality": loc, "listing_type": ltype, "title": title,
+        "area_sqft": sqft, "price_inr": price, "deposit_inr": dep, "address": addr,
+        "description": desc, "contact_phone": phone, "owner_name": owner,
+        "photos": [_sample_shop_svg(title, badge, acc)],
+        "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 10:00",
+    }
+
 _DEFAULT_SAMPLE_SHOPS = [
-    {"id": "smp_sang_rent1", "city": "Jaipur", "locality": "Sanganer", "listing_type": "rent", "title": "Ground-Floor Road-Facing Shop near Sanganer Stadium", "area_sqft": 380, "price_inr": 22000, "deposit_inr": 44000, "address": "Near Sanganer Stadium, Tonk Road Link", "description": "Shutter frontage, water connection, suitable for cafe, kirana, medical or salon.", "contact_phone": "9829000001", "owner_name": "Ramesh Agarwal (Sample)", "photos": [], "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 09:00"},
-    {"id": "smp_sang_sale1", "city": "Jaipur", "locality": "Sanganer", "listing_type": "sale", "title": "Commercial Shop Unit for Sale in Sanganer Main Market", "area_sqft": 320, "price_inr": 3850000, "deposit_inr": 0, "address": "Main Bazaar Lane, Sanganer", "description": "Clear title ground-floor shop inside dense daily-footfall market belt.", "contact_phone": "9829000002", "owner_name": "Suresh Sharma (Sample)", "photos": [], "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 09:00"},
-    {"id": "smp_mans_rent1", "city": "Jaipur", "locality": "Mansarovar", "listing_type": "rent", "title": "Main Road Corner Shop near Shipra Path", "area_sqft": 420, "price_inr": 32000, "deposit_inr": 64000, "address": "Shipra Path, Mansarovar", "description": "Glass facade ready, 3-phase power line, high evening youth footfall.", "contact_phone": "9829000003", "owner_name": "Vikram Jain (Sample)", "photos": [], "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 09:00"},
+    _make_sample("smp_sang_rent1", "Jaipur", "Sanganer", "rent", "Ground-Floor Shop near Sanganer Stadium", 380, 22000, 44000, "Near Sanganer Stadium, Tonk Rd Link", "Shutter frontage, water line, ideal for cafe, kirana, medical or salon.", "9829000001", "Ramesh Agarwal (Sample)"),
+    _make_sample("smp_sang_rent2", "Jaipur", "Sanganer", "rent", "Coaching Belt Shop · Pratap Nagar / Sanganer", 280, 17500, 35000, "Haldighati Marg Link, Sanganer", "High student footfall, inverter wiring ready, suitable for stationery or cloud kitchen.", "9829000004", "Mahesh Khandelwal (Sample)"),
+    _make_sample("smp_sang_sale1", "Jaipur", "Sanganer", "sale", "Commercial Shop Unit for Sale · Sanganer Bazaar", 320, 3850000, 0, "Main Bazaar Lane, Sanganer", "Clear registry ground-floor shop inside dense daily-footfall market belt.", "9829000002", "Suresh Sharma (Sample)"),
+    _make_sample("smp_sang_sale2", "Jaipur", "Sanganer", "sale", "Corner Showroom Shop for Sale · Muhana Road", 460, 5400000, 0, "New Sanganer / Muhana Link Rd", "Corner double-shutter commercial shop near new residential societies.", "9829000005", "Narendra Meena (Sample)"),
+    _make_sample("smp_mans_rent1", "Jaipur", "Mansarovar", "rent", "Main Road Corner Shop near Shipra Path", 420, 32000, 64000, "Shipra Path, Mansarovar", "Glass facade ready, 3-phase power line, strong evening youth footfall.", "9829000003", "Vikram Jain (Sample)"),
+    _make_sample("smp_mans_sale1", "Jaipur", "Mansarovar", "sale", "Commercial Shop for Sale · Madhyam Marg", 400, 6800000, 0, "Madhyam Marg, Mansarovar", "Prime high-street retail investment with active tenant demand.", "9829000006", "Anita Rathore (Sample)"),
+    _make_sample("smp_malv_rent1", "Jaipur", "Malviya Nagar", "rent", "Boutique / Cafe Space near Gaurav Tower", 450, 42000, 84000, "GT Central Back Lane, Malviya Nagar", "High youth & family catchment, AC ducting provisioned.", "9829000007", "Karanveer Singh (Sample)"),
+    _make_sample("smp_malv_sale1", "Jaipur", "Malviya Nagar", "sale", "Retail Shop for Sale · Sector 3 Market", 360, 7200000, 0, "Sector 3 Commercial Market, Malviya Nagar", "Freehold JDA-approved commercial booth in established sector market.", "9829000008", "Pradeep Bansal (Sample)"),
+    _make_sample("smp_vais_rent1", "Jaipur", "Vaishali Nagar", "rent", "On-Road Retail Space · Amrapali Circle", 480, 48000, 96000, "Amrapali Marg, Vaishali Nagar", "Wide parking frontage, ideal for unisex salon, cafe or branded showroom.", "9829000009", "Deepak Choudhary (Sample)"),
+    _make_sample("smp_vais_sale1", "Jaipur", "Vaishali Nagar", "sale", "Shop for Sale · Chitrakoot Scheme", 340, 6200000, 0, "Chitrakoot Marg, Vaishali Nagar", "Ground-floor commercial shop near high-density apartments.", "9829000010", "Pankaj Goyal (Sample)"),
+    _make_sample("smp_raja_rent1", "Jaipur", "Raja Park", "rent", "Food & Retail Shop · Govind Marg", 300, 35000, 70000, "Near Panchwati Circle, Raja Park", "Iconic evening food & shopping street; ready counter setup.", "9829000011", "Harpreet Kaur (Sample)"),
+    _make_sample("smp_jaga_rent1", "Jaipur", "Jagatpura", "rent", "New High-Street Shop · Mahal Road", 330, 21000, 42000, "Mahal Road, Jagatpura", "Fast-growing apartment & college crowd; low-deposit option available.", "9829000012", "Nitin Pareek (Sample)"),
+    _make_sample("smp_csch_sale1", "Jaipur", "C-Scheme", "sale", "Prime Commercial Studio / Shop · C-Scheme", 520, 11500000, 0, "Subhash Marg Link, C-Scheme", "Posh corporate & cafe zone with high rental yield potential.", "9829000013", "Rajiv Mathur (Sample)"),
+    _make_sample("smp_del_rent1", "Delhi", "Laxmi Nagar", "rent", "Metro-Adjacent Coaching Belt Shop · Laxmi Nagar", 300, 35000, 70000, "Vikas Marg Side Lane, Delhi", "Heavy student & commuter flow near metro gate; great for cafe/stationery.", "9811000001", "Amit Verma (Sample)"),
+    _make_sample("smp_del_sale1", "Delhi", "Rohini", "sale", "Freehold Market Shop · Rohini Sector 7", 280, 5800000, 0, "Sector 7 Market, Rohini, Delhi", "Ground-floor DDA market shop with strong kirana/medical demand.", "9811000002", "Sanjay Gupta (Sample)"),
+    _make_sample("smp_mum_rent1", "Mumbai", "Andheri West", "rent", "High-Street Retail Gala · Andheri West", 260, 62000, 180000, "Link Road Lane, Andheri West, Mumbai", "Dense working-professional & delivery catchment for cloud kitchen/salon.", "9820000001", "Rohan Kulkarni (Sample)"),
+    _make_sample("smp_mum_sale1", "Mumbai", "Borivali West", "sale", "Commercial Shop Unit · Borivali West", 240, 9500000, 0, "SV Road Side, Borivali West, Mumbai", "Clear OC commercial unit near residential towers.", "9820000002", "Mehul Shah (Sample)"),
+    _make_sample("smp_blr_rent1", "Bengaluru", "Indiranagar", "rent", "Commercial Space · 12th Main Side Lane", 350, 48000, 150000, "HAL 2nd Stage, Indiranagar, Bengaluru", "High specialty-coffee & boutique footfall; 3-phase power.", "9845000001", "Karthik Rao (Sample)"),
+    _make_sample("smp_blr_sale1", "Bengaluru", "BTM Layout", "sale", "Commercial Shop Unit · BTM 2nd Stage", 320, 7800000, 0, "29th Main, BTM Layout, Bengaluru", "Steady IT/PG tenant demand, strong rental potential.", "9845000002", "Srinivas Murthy (Sample)"),
+    _make_sample("smp_pun_rent1", "Pune", "Kothrud", "rent", "Corner Retail Shop · Paud Road", 340, 30000, 90000, "Paud Road, Kothrud, Pune", "Family + college crowd; ideal for medical, mobile or salon.", "9822000001", "Sneha Deshmukh (Sample)"),
+    _make_sample("smp_ind_rent1", "Indore", "Vijay Nagar", "rent", "Commercial Shop · Scheme 54", 360, 26000, 52000, "AB Road Link, Vijay Nagar, Indore", "Bustling youth & corporate hub with wide parking.", "9826000001", "Gaurav Tiwari (Sample)"),
+    _make_sample("smp_kot_rent1", "Kota", "Talwandi", "rent", "Coaching Zone Shop · Talwandi", 300, 19000, 38000, "Talwandi Main Circle, Kota", "Massive student hostel & coaching footfall all year.", "9829500001", "Manoj Vijay (Sample)"),
+    _make_sample("smp_jod_rent1", "Jodhpur", "Sardarpura", "rent", "Market Frontage Shop · Sardarpura B Road", 350, 24000, 48000, "B Road, Sardarpura, Jodhpur", "Prime family shopping street in central Jodhpur.", "9829600001", "Bhawani Singh (Sample)"),
 ]
 
 def _load_fallback_shops() -> list[dict]:
