@@ -3,14 +3,15 @@ Env: SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, GEMINI_API_KEY (opti
      GOOGLE_PLACES_API_KEY (optional), MAPPLS_CLIENT_ID & MAPPLS_CLIENT_SECRET (optional)
 Financial inputs may be illustrative estimates; AI only explains the supplied numbers.
 """
-import os, re, json, time, httpx
+import os, re, json, time, uuid, httpx
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from fastapi import FastAPI, Query
+from urllib.parse import quote_plus
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 def _load_dotenv() -> None:
     env_path = os.path.join(os.path.dirname(__file__), ".env")
@@ -359,20 +360,28 @@ def _fetch_mappls_places(lat: float, lon: float, niche: str) -> dict | None:
     if not token:
         return None
     kw = MAPPLS_KEYWORDS.get(niche, niche)
+    has_oauth = bool(os.environ.get("MAPPLS_CLIENT_ID") and os.environ.get("MAPPLS_CLIENT_SECRET"))
     try:
         base_params = {"keywords": kw, "refLocation": f"{lat},{lon}", "radius": 2000}
-        r = httpx.get(
-            "https://atlas.mappls.com/api/places/nearby/json",
-            params=base_params,
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=10,
-        )
-        if r.status_code == 401:
+        if not has_oauth:
             r = httpx.get(
-                "https://atlas.mappls.com/api/places/nearby/json",
+                "https://search.mappls.com/search/places/nearby/json",
                 params={**base_params, "access_token": token},
                 timeout=10,
             )
+        else:
+            r = httpx.get(
+                "https://atlas.mappls.com/api/places/nearby/json",
+                params=base_params,
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10,
+            )
+            if r.status_code == 401:
+                r = httpx.get(
+                    "https://atlas.mappls.com/api/places/nearby/json",
+                    params={**base_params, "access_token": token},
+                    timeout=10,
+                )
         if r.status_code != 200:
             j = r.json() if "json" in (r.headers.get("content-type") or "") else {}
             err_code = j.get("error") or f"HTTP {r.status_code}"
@@ -724,3 +733,168 @@ def analyze(q: Req):
     sf_query("INSERT INTO SAVED_REPORTS (QUERY, RESULT) SELECT PARSE_JSON(%s), PARSE_JSON(%s)",
              (q.model_dump_json(), json.dumps(resp, default=str)))
     return resp
+
+
+class ShopListingReq(BaseModel):
+    city: str = "Jaipur"
+    locality: str
+    listing_type: str = "rent"
+    title: str
+    area_sqft: float = Field(0, ge=0)
+    price_inr: float = Field(..., gt=0)
+    deposit_inr: float = Field(0, ge=0)
+    address: str = ""
+    description: str = ""
+    contact_phone: str
+    owner_name: str = ""
+    photos: list[str] = Field(default_factory=list)
+
+
+def _normalize_indian_phone(raw: str) -> str:
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not re.fullmatch(r"[6-9]\d{9}", digits):
+        raise HTTPException(status_code=422, detail="Enter a valid 10-digit Indian mobile number.")
+    return digits
+
+
+def _external_property_links(city: str, locality: str) -> list[dict]:
+    loc_clean = (locality or "").strip()
+    query_text = f"shop {loc_clean} {city}".strip()
+    slug = re.sub(r"[^a-z0-9]+", "-", f"{loc_clean} {city}".lower()).strip("-") or city.lower()
+    return [
+        {
+            "portal": "OLX India",
+            "url": f"https://www.olx.in/items/q-{quote_plus(query_text)}?category=1731",
+            "note": "Commercial shops & offices",
+        },
+        {
+            "portal": "99acres",
+            "url": f"https://www.99acres.com/commercial-shops-for-rent-in-{slug}-ffid",
+            "note": "Verified commercial rent & buy",
+        },
+        {
+            "portal": "MagicBricks",
+            "url": f"https://www.magicbricks.com/commercial-shops-for-rent-in-{slug}-pppfr",
+            "note": "Commercial spaces & showrooms",
+        },
+        {
+            "portal": "Housing.com",
+            "url": f"https://housing.com/commercial/rent-shops-in-{slug}",
+            "note": "Local owner & broker listings",
+        },
+    ]
+
+
+@app.get("/shop-listings")
+def get_shop_listings(
+    city: str = Query("Jaipur"),
+    locality: str = Query(""),
+    listing_type: str = Query("all"),
+):
+    ltype = (listing_type or "all").strip().lower()
+    if ltype not in ("all", "rent", "sale"):
+        ltype = "all"
+    loc_clean = (locality or "").strip()
+    sql = """SELECT ID, CITY, LOCALITY, LISTING_TYPE, TITLE, AREA_SQFT, PRICE_INR,
+                    DEPOSIT_INR, ADDRESS, DESCRIPTION, CONTACT_PHONE, OWNER_NAME,
+                    PHOTO_DATA, SOURCE_TAG, CREATED_AT
+             FROM SHOP_LISTINGS
+             WHERE IS_ACTIVE = TRUE AND LOWER(CITY) = LOWER(%s)"""
+    params: list = [city.strip() or "Jaipur"]
+    if ltype in ("rent", "sale"):
+        sql += " AND LOWER(LISTING_TYPE) = %s"
+        params.append(ltype)
+    sql += " ORDER BY CREATED_AT DESC LIMIT 40"
+    rows = sf_query(sql, tuple(params))
+
+    items = []
+    loc_low = loc_clean.lower()
+    for row in rows:
+        r = {k.lower(): (float(v) if isinstance(v, Decimal) else v) for k, v in row.items()}
+        raw_photos = r.pop("photo_data", "") or "[]"
+        try:
+            parsed_photos = json.loads(raw_photos)
+            photos = [p for p in parsed_photos if isinstance(p, str) and p.startswith("data:image/")] if isinstance(parsed_photos, list) else []
+        except Exception:
+            photos = []
+        row_loc = str(r.get("locality") or "")
+        is_match = bool(loc_low and (loc_low in row_loc.lower() or row_loc.lower() in loc_low))
+        items.append({
+            "id": r["id"],
+            "city": r["city"],
+            "locality": row_loc,
+            "listing_type": str(r["listing_type"]).lower(),
+            "title": r["title"],
+            "area_sqft": int(r["area_sqft"] or 0),
+            "price_inr": int(r["price_inr"] or 0),
+            "deposit_inr": int(r["deposit_inr"] or 0),
+            "address": r.get("address") or "",
+            "description": r.get("description") or "",
+            "contact_phone": r["contact_phone"],
+            "owner_name": r.get("owner_name") or "",
+            "photos": photos,
+            "source_tag": r.get("source_tag") or "OWNER_LISTED",
+            "locality_match": is_match,
+            "created_at": str(r.get("created_at") or "")[:16],
+        })
+    items.sort(key=lambda x: (not x["locality_match"], x["source_tag"] == "SAMPLE_DEMO"))
+    return {
+        "city": city,
+        "locality": loc_clean,
+        "listing_type": ltype,
+        "listings": items,
+        "external_links": _external_property_links(city, loc_clean),
+    }
+
+
+@app.post("/shop-listings")
+def create_shop_listing(q: ShopListingReq):
+    ltype = (q.listing_type or "").strip().lower()
+    if ltype not in ("rent", "sale"):
+        raise HTTPException(status_code=422, detail="Listing type must be 'rent' or 'sale'.")
+    loc = (q.locality or "").strip()
+    title = (q.title or "").strip()
+    if len(loc) < 2 or len(title) < 3 or len(title) > 120:
+        raise HTTPException(status_code=422, detail="Enter a valid locality and shop title (3–120 chars).")
+    phone = _normalize_indian_phone(q.contact_phone)
+    clean_photos = []
+    for ph in (q.photos or [])[:2]:
+        if isinstance(ph, str) and ph.startswith("data:image/") and len(ph) <= 380000:
+            clean_photos.append(ph)
+    new_id = "own_" + uuid.uuid4().hex[:10]
+    city = (q.city or "Jaipur").strip() or "Jaipur"
+    deposit = 0 if ltype == "sale" else int(q.deposit_inr or 0)
+    sf_query(
+        """INSERT INTO SHOP_LISTINGS (
+             ID, CITY, LOCALITY, LISTING_TYPE, TITLE, AREA_SQFT, PRICE_INR, DEPOSIT_INR,
+             ADDRESS, DESCRIPTION, CONTACT_PHONE, OWNER_NAME, PHOTO_DATA, SOURCE_TAG, IS_ACTIVE
+           ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'OWNER_LISTED', TRUE)""",
+        (
+            new_id, city, loc, ltype, title, int(q.area_sqft or 0), int(q.price_inr),
+            deposit, (q.address or "").strip()[:200], (q.description or "").strip()[:500],
+            phone, (q.owner_name or "").strip()[:80], json.dumps(clean_photos),
+        ),
+    )
+    return {
+        "ok": True,
+        "id": new_id,
+        "listing": {
+            "id": new_id, "city": city, "locality": loc, "listing_type": ltype,
+            "title": title, "area_sqft": int(q.area_sqft or 0), "price_inr": int(q.price_inr),
+            "deposit_inr": deposit, "contact_phone": phone, "photos": clean_photos,
+            "source_tag": "OWNER_LISTED",
+        },
+    }
+
+
+@app.delete("/shop-listings/{listing_id}")
+def delete_shop_listing(listing_id: str):
+    clean_id = (listing_id or "").strip()
+    if not clean_id or clean_id.startswith("smp_"):
+        raise HTTPException(status_code=400, detail="Only owner-created listings can be removed here.")
+    sf_query("UPDATE SHOP_LISTINGS SET IS_ACTIVE = FALSE WHERE ID = %s", (clean_id,))
+    return {"ok": True, "id": clean_id}
