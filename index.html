@@ -1528,7 +1528,7 @@ async function loadShopListings(city,area,filterOverride){
    <button type="button" class="sm" onclick="S.shopDraft.city='${htmlEscape(city)}';S.shopDraft.locality='${htmlEscape(loc||"Sanganer")}';setView('list_shop')">${hi?"+ दुकान जोड़ें":"+ List Shop"}</button>
   </div></div>`;
  try{
-  const r=await fetchWithTimeout(`${API_BASE}/shop-listings?city=${encodeURIComponent(city)}&locality=${encodeURIComponent(loc)}&listing_type=${flt}`,{},10000);
+  const r=await fetchWithTimeout(`${API_BASE}/shop-listings?city=${encodeURIComponent(city)}&locality=${encodeURIComponent(loc)}&listing_type=${flt}`,{},20000);
   const j=await r.json();
   const list=j.listings||[],ext=j.external_links||[];
   const estRent=S.mode==="A"&&S.p?S.p.rent:(S.mode==="C"?S.rent:(S.budget*0.06));

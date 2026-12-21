@@ -3,7 +3,7 @@ Env: SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, GEMINI_API_KEY (opti
      GOOGLE_PLACES_API_KEY (optional), MAPPLS_CLIENT_ID & MAPPLS_CLIENT_SECRET (optional)
 Financial inputs may be illustrative estimates; AI only explains the supplied numbers.
 """
-import os, re, json, time, uuid, httpx
+import os, re, json, time, uuid, tempfile, threading, httpx
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -669,29 +669,34 @@ def health():
 
 @app.post("/analyze")
 def analyze(q: Req):
+    if not (os.environ.get("SNOWFLAKE_ACCOUNT") and os.environ.get("SNOWFLAKE_USER") and os.environ.get("SNOWFLAKE_PASSWORD")):
+        return {"error": "Snowflake credentials not configured; frontend uses built-in demo estimates.", "confidence": 0}
     area = (q.area or "").strip()
     rows = []
     is_locality = False
-    if area:
-        rows = sf_query("""SELECT l.AVG_CUSTOMERS_PER_DAY cust, l.AVG_TICKET ticket, l.AVG_MARGIN_PCT margin,
-                                  l.AVG_RENT rent, l.AVG_STAFF_COST staff, l.OTHER_MONTHLY other, l.SETUP_COST setup,
-                                  COALESCE(cd.LICENCE_COST, 0) licence_cost,
-                                  l.DEMAND_TREND trend, l.INSIGHT insight, l.SOURCE, l.UPDATED_ON,
-                                  c.COMPETITOR_COUNT comp_count, c.SOURCE comp_source
-                           FROM LOCALITY_DATA l
-                           LEFT JOIN COST_DATA cd ON l.NICHE=cd.NICHE
-                           LEFT JOIN COMPETITORS c
-                             ON LOWER(l.AREA)=LOWER(c.AREA) AND LOWER(l.CITY)=LOWER(c.CITY) AND l.NICHE=c.NICHE
-                           WHERE LOWER(l.AREA)=LOWER(%s) AND LOWER(l.CITY)=LOWER(%s) AND l.NICHE=%s""",
-                        (area, q.city, q.niche))
-        is_locality = bool(rows)
-    if not rows:
-        rows = sf_query("""SELECT m.AVG_CUSTOMERS_PER_DAY cust, m.AVG_TICKET ticket, m.AVG_MARGIN_PCT margin,
-                                  m.AVG_RENT rent, c.AVG_STAFF_COST staff, c.OTHER_MONTHLY other, c.SETUP_COST setup,
-                                  c.LICENCE_COST licence_cost,
-                                  m.DEMAND_TREND trend, m.SOURCE, m.UPDATED_ON
-                           FROM MARKET_DATA m JOIN COST_DATA c ON m.NICHE=c.NICHE
-                           WHERE m.NICHE=%s AND m.CITY=%s""", (q.niche, q.city))
+    try:
+        if area:
+            rows = sf_query("""SELECT l.AVG_CUSTOMERS_PER_DAY cust, l.AVG_TICKET ticket, l.AVG_MARGIN_PCT margin,
+                                      l.AVG_RENT rent, l.AVG_STAFF_COST staff, l.OTHER_MONTHLY other, l.SETUP_COST setup,
+                                      COALESCE(cd.LICENCE_COST, 0) licence_cost,
+                                      l.DEMAND_TREND trend, l.INSIGHT insight, l.SOURCE, l.UPDATED_ON,
+                                      c.COMPETITOR_COUNT comp_count, c.SOURCE comp_source
+                               FROM LOCALITY_DATA l
+                               LEFT JOIN COST_DATA cd ON l.NICHE=cd.NICHE
+                               LEFT JOIN COMPETITORS c
+                                 ON LOWER(l.AREA)=LOWER(c.AREA) AND LOWER(l.CITY)=LOWER(c.CITY) AND l.NICHE=c.NICHE
+                               WHERE LOWER(l.AREA)=LOWER(%s) AND LOWER(l.CITY)=LOWER(%s) AND l.NICHE=%s""",
+                            (area, q.city, q.niche))
+            is_locality = bool(rows)
+        if not rows:
+            rows = sf_query("""SELECT m.AVG_CUSTOMERS_PER_DAY cust, m.AVG_TICKET ticket, m.AVG_MARGIN_PCT margin,
+                                      m.AVG_RENT rent, c.AVG_STAFF_COST staff, c.OTHER_MONTHLY other, c.SETUP_COST setup,
+                                      c.LICENCE_COST licence_cost,
+                                      m.DEMAND_TREND trend, m.SOURCE, m.UPDATED_ON
+                               FROM MARKET_DATA m JOIN COST_DATA c ON m.NICHE=c.NICHE
+                               WHERE m.NICHE=%s AND m.CITY=%s""", (q.niche, q.city))
+    except Exception:
+        return {"error": "Snowflake unavailable; using built-in estimates.", "confidence": 0}
     if not rows:
         return {"error": "Insufficient data: this city and niche combination is unavailable.", "confidence": 0}
     r = {k.lower(): (float(v) if isinstance(v, Decimal) else v) for k, v in rows[0].items()}
@@ -730,8 +735,11 @@ def analyze(q: Req):
             "competitor_estimate": int(comp_count) if comp_count is not None else None,
             "competitor_source": comp_source,
             "explanation": explain(result, q.lang)}
-    sf_query("INSERT INTO SAVED_REPORTS (QUERY, RESULT) SELECT PARSE_JSON(%s), PARSE_JSON(%s)",
-             (q.model_dump_json(), json.dumps(resp, default=str)))
+    try:
+        sf_query("INSERT INTO SAVED_REPORTS (QUERY, RESULT) SELECT PARSE_JSON(%s), PARSE_JSON(%s)",
+                 (q.model_dump_json(), json.dumps(resp, default=str)))
+    except Exception:
+        pass
     return resp
 
 
@@ -789,6 +797,33 @@ def _external_property_links(city: str, locality: str) -> list[dict]:
     ]
 
 
+_SHOP_FALLBACK_LOCK = threading.Lock()
+_SHOP_FALLBACK_PATH = os.path.join(tempfile.gettempdir(), "venturax_shop_listings.json")
+_DEFAULT_SAMPLE_SHOPS = [
+    {"id": "smp_sang_rent1", "city": "Jaipur", "locality": "Sanganer", "listing_type": "rent", "title": "Ground-Floor Road-Facing Shop near Sanganer Stadium", "area_sqft": 380, "price_inr": 22000, "deposit_inr": 44000, "address": "Near Sanganer Stadium, Tonk Road Link", "description": "Shutter frontage, water connection, suitable for cafe, kirana, medical or salon.", "contact_phone": "9829000001", "owner_name": "Ramesh Agarwal (Sample)", "photos": [], "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 09:00"},
+    {"id": "smp_sang_sale1", "city": "Jaipur", "locality": "Sanganer", "listing_type": "sale", "title": "Commercial Shop Unit for Sale in Sanganer Main Market", "area_sqft": 320, "price_inr": 3850000, "deposit_inr": 0, "address": "Main Bazaar Lane, Sanganer", "description": "Clear title ground-floor shop inside dense daily-footfall market belt.", "contact_phone": "9829000002", "owner_name": "Suresh Sharma (Sample)", "photos": [], "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 09:00"},
+    {"id": "smp_mans_rent1", "city": "Jaipur", "locality": "Mansarovar", "listing_type": "rent", "title": "Main Road Corner Shop near Shipra Path", "area_sqft": 420, "price_inr": 32000, "deposit_inr": 64000, "address": "Shipra Path, Mansarovar", "description": "Glass facade ready, 3-phase power line, high evening youth footfall.", "contact_phone": "9829000003", "owner_name": "Vikram Jain (Sample)", "photos": [], "source_tag": "SAMPLE_DEMO", "is_active": True, "created_at": "2026-12-21 09:00"},
+]
+
+def _load_fallback_shops() -> list[dict]:
+    if os.path.isfile(_SHOP_FALLBACK_PATH):
+        try:
+            with open(_SHOP_FALLBACK_PATH, encoding="utf-8") as fh:
+                data = json.load(fh)
+                if isinstance(data, list):
+                    return data
+        except Exception:
+            pass
+    return [dict(x) for x in _DEFAULT_SAMPLE_SHOPS]
+
+def _save_fallback_shops(rows: list[dict]) -> None:
+    try:
+        with open(_SHOP_FALLBACK_PATH, "w", encoding="utf-8") as fh:
+            json.dump(rows, fh)
+    except Exception:
+        pass
+
+
 @app.get("/shop-listings")
 def get_shop_listings(
     city: str = Query("Jaipur"),
@@ -799,55 +834,70 @@ def get_shop_listings(
     if ltype not in ("all", "rent", "sale"):
         ltype = "all"
     loc_clean = (locality or "").strip()
-    sql = """SELECT ID, CITY, LOCALITY, LISTING_TYPE, TITLE, AREA_SQFT, PRICE_INR,
-                    DEPOSIT_INR, ADDRESS, DESCRIPTION, CONTACT_PHONE, OWNER_NAME,
-                    PHOTO_DATA, SOURCE_TAG, CREATED_AT
-             FROM SHOP_LISTINGS
-             WHERE IS_ACTIVE = TRUE AND LOWER(CITY) = LOWER(%s)"""
-    params: list = [city.strip() or "Jaipur"]
-    if ltype in ("rent", "sale"):
-        sql += " AND LOWER(LISTING_TYPE) = %s"
-        params.append(ltype)
-    sql += " ORDER BY CREATED_AT DESC LIMIT 40"
-    rows = sf_query(sql, tuple(params))
-
-    items = []
     loc_low = loc_clean.lower()
-    for row in rows:
-        r = {k.lower(): (float(v) if isinstance(v, Decimal) else v) for k, v in row.items()}
-        raw_photos = r.pop("photo_data", "") or "[]"
-        try:
-            parsed_photos = json.loads(raw_photos)
-            photos = [p for p in parsed_photos if isinstance(p, str) and p.startswith("data:image/")] if isinstance(parsed_photos, list) else []
-        except Exception:
-            photos = []
-        row_loc = str(r.get("locality") or "")
-        is_match = bool(loc_low and (loc_low in row_loc.lower() or row_loc.lower() in loc_low))
-        items.append({
-            "id": r["id"],
-            "city": r["city"],
-            "locality": row_loc,
-            "listing_type": str(r["listing_type"]).lower(),
-            "title": r["title"],
-            "area_sqft": int(r["area_sqft"] or 0),
-            "price_inr": int(r["price_inr"] or 0),
-            "deposit_inr": int(r["deposit_inr"] or 0),
-            "address": r.get("address") or "",
-            "description": r.get("description") or "",
-            "contact_phone": r["contact_phone"],
-            "owner_name": r.get("owner_name") or "",
-            "photos": photos,
-            "source_tag": r.get("source_tag") or "OWNER_LISTED",
-            "locality_match": is_match,
-            "created_at": str(r.get("created_at") or "")[:16],
-        })
+    city_clean = (city or "Jaipur").strip() or "Jaipur"
+    items = []
+    storage = "snowflake"
+
+    try:
+        if not (os.environ.get("SNOWFLAKE_ACCOUNT") and os.environ.get("SNOWFLAKE_USER") and os.environ.get("SNOWFLAKE_PASSWORD")):
+            raise RuntimeError("Snowflake env vars missing")
+        sql = """SELECT ID, CITY, LOCALITY, LISTING_TYPE, TITLE, AREA_SQFT, PRICE_INR,
+                        DEPOSIT_INR, ADDRESS, DESCRIPTION, CONTACT_PHONE, OWNER_NAME,
+                        PHOTO_DATA, SOURCE_TAG, CREATED_AT
+                 FROM SHOP_LISTINGS
+                 WHERE IS_ACTIVE = TRUE AND LOWER(CITY) = LOWER(%s)"""
+        params: list = [city_clean]
+        if ltype in ("rent", "sale"):
+            sql += " AND LOWER(LISTING_TYPE) = %s"
+            params.append(ltype)
+        sql += " ORDER BY CREATED_AT DESC LIMIT 40"
+        rows = sf_query(sql, tuple(params))
+
+        for row in rows:
+            r = {k.lower(): (float(v) if isinstance(v, Decimal) else v) for k, v in row.items()}
+            raw_photos = r.pop("photo_data", "") or "[]"
+            try:
+                parsed_photos = json.loads(raw_photos)
+                photos = [p for p in parsed_photos if isinstance(p, str) and p.startswith("data:image/")] if isinstance(parsed_photos, list) else []
+            except Exception:
+                photos = []
+            row_loc = str(r.get("locality") or "")
+            is_match = bool(loc_low and (loc_low in row_loc.lower() or row_loc.lower() in loc_low))
+            items.append({
+                "id": r["id"], "city": r["city"], "locality": row_loc,
+                "listing_type": str(r["listing_type"]).lower(), "title": r["title"],
+                "area_sqft": int(r["area_sqft"] or 0), "price_inr": int(r["price_inr"] or 0),
+                "deposit_inr": int(r["deposit_inr"] or 0), "address": r.get("address") or "",
+                "description": r.get("description") or "", "contact_phone": r["contact_phone"],
+                "owner_name": r.get("owner_name") or "", "photos": photos,
+                "source_tag": r.get("source_tag") or "OWNER_LISTED",
+                "locality_match": is_match, "created_at": str(r.get("created_at") or "")[:16],
+            })
+    except Exception:
+        storage = "local_fallback"
+        with _SHOP_FALLBACK_LOCK:
+            fb_rows = _load_fallback_shops()
+        for r in fb_rows:
+            if not r.get("is_active", True):
+                continue
+            if str(r.get("city", "")).lower() != city_clean.lower():
+                continue
+            rt = str(r.get("listing_type", "rent")).lower()
+            if ltype in ("rent", "sale") and rt != ltype:
+                continue
+            row_loc = str(r.get("locality") or "")
+            is_match = bool(loc_low and (loc_low in row_loc.lower() or row_loc.lower() in loc_low))
+            items.append({**r, "locality_match": is_match})
+
     items.sort(key=lambda x: (not x["locality_match"], x["source_tag"] == "SAMPLE_DEMO"))
     return {
-        "city": city,
+        "city": city_clean,
         "locality": loc_clean,
         "listing_type": ltype,
+        "storage": storage,
         "listings": items,
-        "external_links": _external_property_links(city, loc_clean),
+        "external_links": _external_property_links(city_clean, loc_clean),
     }
 
 
@@ -868,27 +918,35 @@ def create_shop_listing(q: ShopListingReq):
     new_id = "own_" + uuid.uuid4().hex[:10]
     city = (q.city or "Jaipur").strip() or "Jaipur"
     deposit = 0 if ltype == "sale" else int(q.deposit_inr or 0)
-    sf_query(
-        """INSERT INTO SHOP_LISTINGS (
-             ID, CITY, LOCALITY, LISTING_TYPE, TITLE, AREA_SQFT, PRICE_INR, DEPOSIT_INR,
-             ADDRESS, DESCRIPTION, CONTACT_PHONE, OWNER_NAME, PHOTO_DATA, SOURCE_TAG, IS_ACTIVE
-           ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'OWNER_LISTED', TRUE)""",
-        (
-            new_id, city, loc, ltype, title, int(q.area_sqft or 0), int(q.price_inr),
-            deposit, (q.address or "").strip()[:200], (q.description or "").strip()[:500],
-            phone, (q.owner_name or "").strip()[:80], json.dumps(clean_photos),
-        ),
-    )
-    return {
-        "ok": True,
-        "id": new_id,
-        "listing": {
-            "id": new_id, "city": city, "locality": loc, "listing_type": ltype,
-            "title": title, "area_sqft": int(q.area_sqft or 0), "price_inr": int(q.price_inr),
-            "deposit_inr": deposit, "contact_phone": phone, "photos": clean_photos,
-            "source_tag": "OWNER_LISTED",
-        },
+    entry = {
+        "id": new_id, "city": city, "locality": loc, "listing_type": ltype,
+        "title": title, "area_sqft": int(q.area_sqft or 0), "price_inr": int(q.price_inr),
+        "deposit_inr": deposit, "address": (q.address or "").strip()[:200],
+        "description": (q.description or "").strip()[:500], "contact_phone": phone,
+        "owner_name": (q.owner_name or "").strip()[:80], "photos": clean_photos,
+        "source_tag": "OWNER_LISTED", "is_active": True,
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
+    try:
+        if not (os.environ.get("SNOWFLAKE_ACCOUNT") and os.environ.get("SNOWFLAKE_USER") and os.environ.get("SNOWFLAKE_PASSWORD")):
+            raise RuntimeError("Snowflake env vars missing")
+        sf_query(
+            """INSERT INTO SHOP_LISTINGS (
+                 ID, CITY, LOCALITY, LISTING_TYPE, TITLE, AREA_SQFT, PRICE_INR, DEPOSIT_INR,
+                 ADDRESS, DESCRIPTION, CONTACT_PHONE, OWNER_NAME, PHOTO_DATA, SOURCE_TAG, IS_ACTIVE
+               ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'OWNER_LISTED', TRUE)""",
+            (
+                new_id, city, loc, ltype, title, int(q.area_sqft or 0), int(q.price_inr),
+                deposit, entry["address"], entry["description"], phone,
+                entry["owner_name"], json.dumps(clean_photos),
+            ),
+        )
+    except Exception:
+        with _SHOP_FALLBACK_LOCK:
+            fb_rows = _load_fallback_shops()
+            fb_rows.insert(0, entry)
+            _save_fallback_shops(fb_rows)
+    return {"ok": True, "id": new_id, "listing": entry}
 
 
 @app.delete("/shop-listings/{listing_id}")
@@ -896,5 +954,15 @@ def delete_shop_listing(listing_id: str):
     clean_id = (listing_id or "").strip()
     if not clean_id or clean_id.startswith("smp_"):
         raise HTTPException(status_code=400, detail="Only owner-created listings can be removed here.")
-    sf_query("UPDATE SHOP_LISTINGS SET IS_ACTIVE = FALSE WHERE ID = %s", (clean_id,))
+    try:
+        if not (os.environ.get("SNOWFLAKE_ACCOUNT") and os.environ.get("SNOWFLAKE_USER") and os.environ.get("SNOWFLAKE_PASSWORD")):
+            raise RuntimeError("Snowflake env vars missing")
+        sf_query("UPDATE SHOP_LISTINGS SET IS_ACTIVE = FALSE WHERE ID = %s", (clean_id,))
+    except Exception:
+        with _SHOP_FALLBACK_LOCK:
+            fb_rows = _load_fallback_shops()
+            for r in fb_rows:
+                if r.get("id") == clean_id:
+                    r["is_active"] = False
+            _save_fallback_shops(fb_rows)
     return {"ok": True, "id": clean_id}
