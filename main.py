@@ -3,14 +3,16 @@ Env: SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, GEMINI_API_KEY (opti
      GOOGLE_PLACES_API_KEY (optional), MAPPLS_CLIENT_ID & MAPPLS_CLIENT_SECRET (optional)
 Financial inputs may be illustrative estimates; AI only explains the supplied numbers.
 """
-import os, re, json, time, httpx
+import csv, os, re, json, time, httpx
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from fastapi import FastAPI, Query
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 def _load_dotenv() -> None:
     env_path = os.path.join(os.path.dirname(__file__), ".env")
@@ -29,6 +31,18 @@ _load_dotenv()
 app = FastAPI(title="VENTURAX AI")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
+DATA_DIR = Path(__file__).resolve().parent / "data"
+JAIPUR_BUSINESS_TYPES = {
+    "cafe": "cafe",
+    "kirana": "kirana/general store",
+    "salon": "salon",
+    "medical": "medical store",
+    "mobile": "mobile shop",
+    "cloud": "cloud kitchen",
+    "stationery": "stationery shop",
+    "clothing": "clothing store",
+}
+
 CITY_COORDS = {
     "Jaipur": (26.9124, 75.7873), "Delhi": (28.6139, 77.2090), "Mumbai": (19.0760, 72.8777),
     "Bengaluru": (12.9716, 77.5946), "Pune": (18.5204, 73.8567), "Indore": (22.7196, 75.8577),
@@ -46,6 +60,20 @@ class Req(BaseModel):
     budget: float
     lang: str = "en"
     area: str = ""
+
+class ActualObservationReq(BaseModel):
+    city: str = Field(min_length=1, max_length=80)
+    niche: str = Field(min_length=1, max_length=40)
+    period_month: date
+    days_per_month: int = Field(ge=1, le=31)
+    actual_customers_per_day: float = Field(ge=0, le=10000)
+    actual_avg_ticket: float = Field(ge=0, le=1000000)
+    actual_margin_pct: float = Field(ge=0, le=100)
+    actual_rent: float = Field(ge=0, le=100000000)
+    actual_staff_cost: float = Field(ge=0, le=100000000)
+    actual_other_monthly: float = Field(ge=0, le=100000000)
+    actual_monthly_sales: float = Field(ge=0, le=1000000000)
+    consent: bool = False
 
 def sf_query(sql, params):
     import snowflake.connector
@@ -329,6 +357,7 @@ MAPPLS_KEYWORDS = {
     "clothing": "clothing;garments",
 }
 _MAPPLS_TOKEN_CACHE = {"token": None, "exp": 0.0}
+_MAPPLS_RESULT_CACHE: dict[tuple, tuple[float, dict]] = {}
 
 def _get_mappls_token() -> str | None:
     """Return a Mappls OAuth bearer token from cache, env, or client credentials."""
@@ -358,35 +387,57 @@ def _fetch_mappls_places(lat: float, lon: float, niche: str) -> dict | None:
     token = _get_mappls_token()
     if not token:
         return None
+    cache_key = (round(lat, 2), round(lon, 2), niche, token[-6:])
+    cached = _MAPPLS_RESULT_CACHE.get(cache_key)
+    if cached and time.time() - cached[0] < 600:
+        return cached[1]
     kw = MAPPLS_KEYWORDS.get(niche, niche)
     try:
         base_params = {"keywords": kw, "refLocation": f"{lat},{lon}", "radius": 2000}
-        r = httpx.get(
-            "https://atlas.mappls.com/api/places/nearby/json",
-            params=base_params,
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=10,
-        )
-        if r.status_code == 401:
-            r = httpx.get(
-                "https://atlas.mappls.com/api/places/nearby/json",
-                params={**base_params, "access_token": token},
-                timeout=10,
-            )
-        if r.status_code != 200:
-            j = r.json() if "json" in (r.headers.get("content-type") or "") else {}
-            err_code = j.get("error") or f"HTTP {r.status_code}"
+        attempts = [
+            ("https://search.mappls.com/search/places/nearby/json", {**base_params, "access_token": token}, {}),
+            ("https://search.mappls.com/search/places/nearby/json", base_params, {"Authorization": f"bearer {token}"}),
+            ("https://atlas.mappls.com/api/places/nearby/json", base_params, {"Authorization": f"Bearer {token}"}),
+        ]
+        r = None
+        for url, params, headers in attempts:
+            r = httpx.get(url, params=params, headers=headers, timeout=8)
+            if r.status_code == 200:
+                break
+        if r is None or r.status_code != 200:
+            j = r.json() if (r is not None and "json" in (r.headers.get("content-type") or "")) else {}
+            err_code = j.get("error") or f"HTTP {r.status_code if r is not None else 'ERR'}"
             desc = j.get("error_description") or ""
             safe_err = f"{err_code}: Mappls rejected the configured key/token" if token in desc or err_code == "invalid_token" else (desc or err_code)
-            return {"source": "Mappls Nearby (2 km)", "error": safe_err, "count": 0, "top_places": []}
-        locs = r.json().get("suggestedLocations") or []
+            out = {"source": "Mappls Nearby (2 km)", "error": safe_err, "count": 0, "top_places": []}
+            _MAPPLS_RESULT_CACHE[cache_key] = (time.time(), out)
+            return out
+        payload = r.json()
+        locs = payload.get("suggestedLocations") or []
+        total = (payload.get("pageInfo") or {}).get("totalHits") or len(locs)
         top = [
             {"name": x.get("placeName", ""), "address": x.get("placeAddress", ""), "dist_m": x.get("distance")}
             for x in locs[:5]
         ]
-        return {"source": "Mappls Nearby (2 km)", "count": len(locs), "top_places": top}
+        out = {"source": "Mappls Nearby (2 km)", "count": int(total), "top_places": top}
+        _MAPPLS_RESULT_CACHE[cache_key] = (time.time(), out)
+        return out
     except Exception as exc:
         return {"source": "Mappls Nearby (2 km)", "error": str(exc), "count": 0, "top_places": []}
+
+_ANCHOR_CACHE: dict[tuple, tuple[float, dict]] = {}
+
+def _build_anchor_payload(counts: dict, niche: str, source: str) -> dict:
+    """Compute niche-aware 0-100 footfall score & insight from anchor counts."""
+    raw_score = min(100, counts["education"] * 6 + counts["healthcare"] * 5 + counts["transit"] * 4 + counts["retail_hub"] * 10)
+    tier = "High" if raw_score >= 60 else ("Moderate" if raw_score >= 25 else "Low (sparse OSM)")
+    if niche in ("cafe", "stationery", "cloud"):
+        focus = f"Student & youth pull: {counts['education']} schools/colleges and {counts['transit']} transit stops mapped."
+    elif niche == "medical":
+        focus = f"Prescription catchment: {counts['healthcare']} hospitals/clinics and {counts['transit']} transit stops mapped."
+    else:
+        focus = f"Walk-in catchment: {counts['retail_hub']} retail hubs, {counts['transit']} transit stops & {counts['education']} schools mapped."
+    return {"counts": counts, "footfall_score": raw_score, "tier": tier, "insight": focus, "source": source}
 
 def _score_anchors(elements: list, niche: str) -> dict:
     """Count footfall anchors by category and build a niche-aware score (0-100)."""
@@ -403,15 +454,69 @@ def _score_anchors(elements: list, niche: str) -> dict:
             counts["transit"] += 1
         elif sh in ("mall", "supermarket", "department_store"):
             counts["retail_hub"] += 1
-    raw_score = min(100, counts["education"] * 6 + counts["healthcare"] * 5 + counts["transit"] * 4 + counts["retail_hub"] * 10)
-    tier = "High" if raw_score >= 60 else ("Moderate" if raw_score >= 25 else "Low (sparse OSM)")
-    if niche in ("cafe", "stationery", "cloud"):
-        focus = f"Student & youth pull: {counts['education']} schools/colleges and {counts['transit']} transit stops mapped."
-    elif niche == "medical":
-        focus = f"Prescription catchment: {counts['healthcare']} hospitals/clinics and {counts['transit']} transit stops mapped."
-    else:
-        focus = f"Walk-in catchment: {counts['retail_hub']} retail hubs, {counts['transit']} transit stops & {counts['education']} schools mapped."
-    return {"counts": counts, "footfall_score": raw_score, "tier": tier, "insight": focus}
+    return _build_anchor_payload(counts, niche, "OpenStreetMap 1.5 km anchors")
+
+def _fetch_overpass_mirror(url: str, q: str) -> list | None:
+    try:
+        r = httpx.post(url, data={"data": q}, headers={"Accept": "*/*", "User-Agent": "VENTURAX-AI/1.0"}, timeout=8)
+        if r.status_code == 200 and "json" in (r.headers.get("content-type") or ""):
+            els = r.json().get("elements")
+            if isinstance(els, list):
+                return els
+    except Exception:
+        return None
+    return None
+
+def _fetch_nominatim_anchors(lat: float, lon: float, niche: str) -> dict | None:
+    """Fast bounded Nominatim fallback when public Overpass mirrors are saturated."""
+    vb = f"{lon - 0.015:.4f},{lat + 0.015:.4f},{lon + 0.015:.4f},{lat - 0.015:.4f}"
+    queries = [("school", "education"), ("hospital", "healthcare"), ("bus stop", "transit"), ("supermarket", "retail_hub")]
+    counts = {"education": 0, "healthcare": 0, "transit": 0, "retail_hub": 0}
+    headers = {"User-Agent": "VENTURAX-AI/1.0", "Accept": "application/json"}
+    ok = False
+    for q_term, bucket in queries:
+        try:
+            r = httpx.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={"q": q_term, "format": "json", "limit": 20, "viewbox": vb, "bounded": 1, "countrycodes": "in"},
+                headers=headers,
+                timeout=8,
+            )
+            if r.status_code == 200 and isinstance(r.json(), list):
+                counts[bucket] = len(r.json())
+                ok = True
+        except Exception:
+            continue
+    return _build_anchor_payload(counts, niche, "OpenStreetMap Nominatim 1.5 km fallback") if ok else None
+
+def _get_osm_anchors(lat: float, lon: float, niche: str) -> dict | None:
+    cache_key = (round(lat, 2), round(lon, 2), niche)
+    cached = _ANCHOR_CACHE.get(cache_key)
+    if cached and time.time() - cached[0] < 1800:
+        return cached[1]
+    q = (
+        f'[out:json][timeout:7];('
+        f'node["amenity"~"school|college|hospital|clinic"](around:1500,{lat},{lon});'
+        f'node["highway"="bus_stop"](around:1500,{lat},{lon});'
+        f'node["shop"="supermarket"](around:1500,{lat},{lon});'
+        f');out qt 120;'
+    )
+    anchors = None
+    pool = ThreadPoolExecutor(max_workers=len(OVERPASS_URLS))
+    try:
+        futs = [pool.submit(_fetch_overpass_mirror, u, q) for u in OVERPASS_URLS]
+        for fut in as_completed(futs):
+            els = fut.result()
+            if els is not None:
+                anchors = _score_anchors(els, niche)
+                break
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    if anchors is None:
+        anchors = _fetch_nominatim_anchors(lat, lon, niche)
+    if anchors is not None:
+        _ANCHOR_CACHE[cache_key] = (time.time(), anchors)
+    return anchors
 
 @app.get("/locality-intel")
 def locality_intel(
@@ -423,28 +528,7 @@ def locality_intel(
     coords = (lat, lon) if (lat is not None and lon is not None) else CITY_COORDS.get(city, CITY_COORDS["Jaipur"])
     places = _fetch_google_places(coords[0], coords[1], niche)
     mappls = _fetch_mappls_places(coords[0], coords[1], niche)
-    q = (
-        f'[out:json][timeout:15];('
-        f'node["amenity"~"school|college|hospital|clinic"](around:1500,{coords[0]},{coords[1]});'
-        f'node["highway"="bus_stop"](around:1500,{coords[0]},{coords[1]});'
-        f'node["shop"="supermarket"](around:1500,{coords[0]},{coords[1]});'
-        f');out qt 120;'
-    )
-    anchors = None
-    for url in OVERPASS_URLS:
-        try:
-            r = httpx.post(
-                url,
-                data={"data": q},
-                headers={"Accept": "*/*", "User-Agent": "VENTURAX-AI/1.0"},
-                timeout=20,
-            )
-            if r.status_code == 200 and "json" in (r.headers.get("content-type") or ""):
-                els = r.json().get("elements") or []
-                anchors = {**_score_anchors(els, niche), "source": "OpenStreetMap 1.5 km anchors"}
-                break
-        except Exception:
-            continue
+    anchors = _get_osm_anchors(coords[0], coords[1], niche)
     return {"anchors": anchors, "google_places": places, "mappls_places": mappls}
 
 def _match_supported_city(district: str, state: str) -> str | None:
@@ -658,6 +742,49 @@ def home():
 def health():
     return {"ok": True}
 
+@app.get("/jaipur-evidence")
+def jaipur_evidence(business_type: str = Query(""), locality: str = Query("")):
+    if business_type and business_type not in JAIPUR_BUSINESS_TYPES:
+        raise HTTPException(status_code=422, detail="Unsupported Jaipur business type.")
+
+    data_path = DATA_DIR / "jaipur_business_cost_data.csv"
+    sources_path = DATA_DIR / "jaipur_sources.csv"
+    if not data_path.is_file() or not sources_path.is_file():
+        raise HTTPException(status_code=503, detail="Jaipur evidence files are unavailable.")
+
+    with data_path.open(encoding="utf-8-sig", newline="") as source_file:
+        records = list(csv.DictReader(source_file))
+    with sources_path.open(encoding="utf-8-sig", newline="") as source_file:
+        source_catalog = list(csv.DictReader(source_file))
+
+    source_by_url = {source["url"]: source for source in source_catalog}
+    allowed_types = {JAIPUR_BUSINESS_TYPES[business_type].casefold(), "all (generic shop)"} if business_type else None
+    result = []
+    for record in records:
+        if record["metric"] == "monthly_sales" and "all small retail" in record["notes"].casefold():
+            record["business_type"] = "all small retail"
+        if allowed_types and record["business_type"].casefold() not in allowed_types:
+            continue
+        urls = [url.strip() for url in record["source_url"].split(" | ") if url.strip()]
+        titles = [title.strip() for title in record["source_title"].split(" | ") if title.strip()]
+        record["sources"] = [
+            {
+                "title": titles[index] if index < len(titles) else source_by_url.get(url, {}).get("title", url),
+                "url": url,
+                "publisher": source_by_url.get(url, {}).get("publisher", ""),
+            }
+            for index, url in enumerate(urls)
+        ]
+        result.append(record)
+
+    return {
+        "city": "Jaipur",
+        "selected_locality": locality.strip(),
+        "business_type": business_type,
+        "records": result,
+        "source_count": len(source_catalog),
+    }
+
 @app.post("/analyze")
 def analyze(q: Req):
     area = (q.area or "").strip()
@@ -667,8 +794,10 @@ def analyze(q: Req):
         rows = sf_query("""SELECT l.AVG_CUSTOMERS_PER_DAY cust, l.AVG_TICKET ticket, l.AVG_MARGIN_PCT margin,
                                   l.AVG_RENT rent, l.AVG_STAFF_COST staff, l.OTHER_MONTHLY other, l.SETUP_COST setup,
                                   COALESCE(cd.LICENCE_COST, 0) licence_cost,
-                                  l.DEMAND_TREND trend, l.INSIGHT insight, l.SOURCE, l.UPDATED_ON,
-                                  c.COMPETITOR_COUNT comp_count, c.SOURCE comp_source
+                                  l.DEMAND_TREND trend, l.INSIGHT insight, l.SOURCE, l.UPDATED_ON, l.DATA_STATUS,
+                                  cd.SOURCE cost_source, cd.UPDATED_ON cost_updated, cd.DATA_STATUS cost_status,
+                                  c.COMPETITOR_COUNT comp_count, c.SOURCE comp_source,
+                                  c.UPDATED_ON comp_updated, c.DATA_STATUS comp_status
                            FROM LOCALITY_DATA l
                            LEFT JOIN COST_DATA cd ON l.NICHE=cd.NICHE
                            LEFT JOIN COMPETITORS c
@@ -679,8 +808,9 @@ def analyze(q: Req):
     if not rows:
         rows = sf_query("""SELECT m.AVG_CUSTOMERS_PER_DAY cust, m.AVG_TICKET ticket, m.AVG_MARGIN_PCT margin,
                                   m.AVG_RENT rent, c.AVG_STAFF_COST staff, c.OTHER_MONTHLY other, c.SETUP_COST setup,
-                                  c.LICENCE_COST licence_cost,
-                                  m.DEMAND_TREND trend, m.SOURCE, m.UPDATED_ON
+                                  c.LICENCE_COST licence_cost, c.SOURCE cost_source,
+                                  c.UPDATED_ON cost_updated, c.DATA_STATUS cost_status,
+                                  m.DEMAND_TREND trend, m.SOURCE, m.UPDATED_ON, m.DATA_STATUS
                            FROM MARKET_DATA m JOIN COST_DATA c ON m.NICHE=c.NICHE
                            WHERE m.NICHE=%s AND m.CITY=%s""", (q.niche, q.city))
     if not rows:
@@ -689,7 +819,8 @@ def analyze(q: Req):
     insight = r.pop("insight", "")
     comp_count = r.pop("comp_count", None)
     comp_source = r.pop("comp_source", None)
-    dyn_rows = sf_query("""SELECT DAYS_PER_MONTH days, RAMP_M1, RAMP_M2, RAMP_M3, AGGREGATOR_DRAG_PCT agg_drag, SEASONALITY, SOURCE
+    dyn_rows = sf_query("""SELECT DAYS_PER_MONTH days, RAMP_M1, RAMP_M2, RAMP_M3, AGGREGATOR_DRAG_PCT agg_drag,
+                                  SEASONALITY, SOURCE, UPDATED_ON, DATA_STATUS
                            FROM NICHE_DYNAMICS WHERE NICHE=%s""", (q.niche,))
     dyn = None
     if dyn_rows:
@@ -701,26 +832,116 @@ def analyze(q: Req):
             "agg_drag": float(dr["agg_drag"]),
             "seasonality": [float(x) for x in seas],
             "source": dr["source"],
+            "updated": str(dr["updated_on"]),
+            "status": dr["data_status"] or "ESTIMATE",
         }
-    capex_rows = sf_query("""SELECT DEPOSIT, INTERIORS, EQUIPMENT, INVENTORY, TOTAL_SETUP, WORKING_CAP_2MO, SOURCE
+    capex_rows = sf_query("""SELECT DEPOSIT, INTERIORS, EQUIPMENT, INVENTORY, TOTAL_SETUP, WORKING_CAP_2MO,
+                                    SOURCE, UPDATED_ON, DATA_STATUS
                              FROM CAPEX_BREAKDOWN WHERE NICHE=%s""", (q.niche,))
     capex = None
     if capex_rows:
         cr = {k.lower(): (int(v) if isinstance(v, (Decimal, int, float)) else v) for k, v in capex_rows[0].items()}
         capex = cr
-    m = {**r, "budget": q.budget}
-    result = {name: scenario(m, dyn, s) for name, s in SCN.items()}
-    src_entry = {"source": r["source"], "updated": str(r["updated_on"])}
+    src_entry = {
+        "dataset": "LOCALITY_DATA" if is_locality else "MARKET_DATA",
+        "source": r["source"],
+        "updated": str(r["updated_on"]),
+        "status": r.get("data_status") or "ESTIMATE",
+    }
     if is_locality:
         src_entry["locality"] = area
+    sources = [src_entry]
+    if r.get("cost_source"):
+        sources.append({
+            "dataset": "COST_DATA",
+            "source": r["cost_source"],
+            "updated": str(r.get("cost_updated") or ""),
+            "status": r.get("cost_status") or "ESTIMATE",
+        })
+    if comp_source:
+        sources.append({
+            "dataset": "COMPETITORS",
+            "source": comp_source,
+            "updated": str(r.get("comp_updated") or ""),
+            "status": r.get("comp_status") or "ESTIMATE",
+        })
+    if dyn:
+        sources.append({
+            "dataset": "NICHE_DYNAMICS",
+            "source": dyn["source"],
+            "updated": dyn["updated"],
+            "status": dyn["status"],
+        })
+    if capex:
+        sources.append({
+            "dataset": "CAPEX_BREAKDOWN",
+            "source": capex["source"],
+            "updated": str(capex["updated_on"]),
+            "status": capex["data_status"] or "ESTIMATE",
+        })
+
+    required_datasets = {"LOCALITY_DATA" if is_locality else "MARKET_DATA", "COST_DATA", "NICHE_DYNAMICS"}
+    unavailable_sources = [
+        source["dataset"] for source in sources
+        if source["dataset"] in required_datasets and source["status"] != "OBSERVED"
+    ]
+    if not dyn:
+        unavailable_sources.append("NICHE_DYNAMICS")
+    if unavailable_sources:
+        return {
+            "data_available": False,
+            "error": "Financial projections are unavailable until the required inputs are supported by observed data.",
+            "missing_metrics": ["customers/day", "average bill", "gross margin", "operating costs", "working days and seasonality"],
+            "sources": sources,
+            "confidence": 0,
+        }
+
+    m = {**r, "budget": q.budget}
+    result = {name: scenario(m, dyn, s) for name, s in SCN.items()}
     resp = {"inputs": m, "scenarios": result, "confidence": 82 if is_locality else 70,
-            "sources": [src_entry],
+            "sources": sources,
             "dynamics": dyn,
             "capex": capex,
             "locality_insight": insight,
             "competitor_estimate": int(comp_count) if comp_count is not None else None,
             "competitor_source": comp_source,
             "explanation": explain(result, q.lang)}
-    sf_query("INSERT INTO SAVED_REPORTS (QUERY, RESULT) SELECT PARSE_JSON(%s), PARSE_JSON(%s)",
-             (q.model_dump_json(), json.dumps(resp, default=str)))
     return resp
+
+@app.post("/actual-results")
+def save_actual_results(q: ActualObservationReq):
+    if not q.consent:
+        raise HTTPException(status_code=400, detail="Consent is required before actual results can be saved.")
+    if os.environ.get("ACTUAL_DATA_SUBMISSIONS_ENABLED", "").lower() != "true":
+        raise HTTPException(status_code=503, detail="Actual-results submissions are disabled by the operator.")
+    if q.niche not in GOOGLE_PLACE_TYPES:
+        raise HTTPException(status_code=422, detail="Unsupported business category.")
+    if not q.city.strip() or q.period_month.day != 1:
+        raise HTTPException(status_code=422, detail="Enter a city and the first day of the observation month.")
+
+    actual_net = (
+        q.actual_monthly_sales * q.actual_margin_pct / 100
+        - q.actual_rent - q.actual_staff_cost - q.actual_other_monthly
+    )
+
+    sf_query(
+        """INSERT INTO ACTUAL_OBSERVATIONS (
+             CITY, NICHE, PERIOD_MONTH, DAYS_PER_MONTH, ACTUAL_CUSTOMERS_PER_DAY,
+             ACTUAL_AVG_TICKET, ACTUAL_MARGIN_PCT, ACTUAL_RENT, ACTUAL_STAFF_COST,
+             ACTUAL_OTHER_MONTHLY, ACTUAL_MONTHLY_SALES, ACTUAL_MONTHLY_NET,
+             CONSENT_GIVEN, CONSENT_TEXT_VERSION, SOURCE, DATA_STATUS
+           ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE,
+                     'actual-results-v1', 'CONSENTED_USER_INPUT', 'USER_REPORTED_UNVERIFIED')""",
+        (
+            q.city.strip(), q.niche, q.period_month, q.days_per_month,
+            q.actual_customers_per_day, q.actual_avg_ticket, q.actual_margin_pct,
+            q.actual_rent, q.actual_staff_cost, q.actual_other_monthly,
+            q.actual_monthly_sales, round(actual_net, 2),
+        ),
+    )
+    return {
+        "saved": True,
+        "data_status": "USER_REPORTED_UNVERIFIED",
+        "actual_monthly_net": round(actual_net, 2),
+        "used_in_forecasts": False,
+    }
